@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: integreta-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-integreta}
+      POSTGRES_USER: ${POSTGRES_USER:-integreta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-integreta}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - integreta_pg_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-integreta}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: integreta-redis
+    restart: unless-stopped
+    ports:
+      # BUKAN 6379. Port itu sudah dipakai redis-server milik aplikasi lain di
+      # mesin ini - kalau dibiarkan 6379, container ini gagal bind (atau lebih
+      # buruk: terlihat jalan padahal aplikasi menyambung ke Redis tetangga,
+      # dan satu FLUSHALL dari sana menghapus seluruh sesi pengguna kita).
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - integreta_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build: .
+    # TIDAK pakai container_name tetap (beda dari postgres/redis) - supaya bisa
+    # di-scale jadi banyak instance paralel: docker compose up -d --scale worker=N
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override nilai host-side di .env (localhost/port mapping) dengan nama
+      # service di jaringan internal docker-compose - env_file dibaca duluan,
+      # bagian environment: ini menimpanya khusus untuk koneksi dari dalam container.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  integreta_pg_data:
+  integreta_redis_data:

@@ -1,0 +1,257 @@
+{
+  "lesson_id": "LESSON_01",
+  "title": "Clear Communication Lesson 1",
+  "trigger": "MULAI",
+  "day": 1,
+  "start": "INTRO_LESSON_01",
+  "steps": [
+    {
+      "id": "INTRO_LESSON_01",
+      "send": [
+        {
+          "type": "text",
+          "text": "Halo! 👋\n\n*Lesson 1 - Clear Communication*\n\nPernah udah jelasin panjang lebar, tapi orangnya malah tanya:\n\n“Jadi, aku harus ngapain?”\n\nHari ini kita belajar cara menyampaikan informasi dengan jelas, supaya orang langsung ngerti maksud kita dan tahu apa yang perlu dilakukan.\n\nAda *4 simulasi singkat* yang bisa kamu ikuti satu per satu.\n\nKetik *LANJUT* untuk memulai."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "QUIZ_01"
+    },
+    {
+      "id": "QUIZ_01",
+      "send": [
+        {
+          "type": "image",
+          "url": "https://files.bpcontent.cloud/2026/12/06/12/20261206122235-F9I4F0F1.png",
+          "caption": "*Simulasi 01/04 - WhatsApp*"
+        },
+        {
+          "type": "text",
+          "text": "Instruksinya sudah cukup jelas buat langsung dikerjakan?\n\nA. Sudah\nB. Belum\n\nKetik *A* atau *B*."
+        }
+      ],
+      "expect": {
+        "kind": "choice",
+        "options": [
+          "A",
+          "B"
+        ],
+        "store_as": "jawabanQuiz01",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *A* atau *B* ya."
+      },
+      "branch": {
+        "A": "FEEDBACK_A",
+        "B": "FEEDBACK_B",
+        "*": "FEEDBACK_C"
+      }
+    },
+    {
+      "id": "FEEDBACK_A",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah B.*\n\n*Not clear enough.* Bagian yang perlu dicek dan hasil yang ditunggu masih belum jelas.\n\n*Contoh yang lebih jelas*\n“Hi, bisa tolong cek laporan penjualan minggu ini, khususnya angka pencapaian tiap area?\n\nKita perlu memastikan angkanya sesuai sebelum dipakai di meeting sales besok.\n\nTolong kirim hasil pengecekannya hari ini sebelum pukul 15.00 ya. Thanks!”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Cek angka pencapaian tiap area di laporan minggu ini.\n*Why* - Angkanya dipakai di meeting sales besok.\n*Call to Action* - Kirim hasil pengecekan sebelum pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "LANJUT_QUIZ_02"
+    },
+    {
+      "id": "FEEDBACK_B",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Tepat!*\n\n*Not clear enough.* Bagian yang perlu dicek dan hasil yang ditunggu masih belum jelas.\n\n*Contoh yang lebih jelas*\n“Hi, bisa tolong cek laporan penjualan minggu ini, khususnya angka pencapaian tiap area?\n\nKita perlu memastikan angkanya sesuai sebelum dipakai di meeting sales besok.\n\nTolong kirim hasil pengecekannya hari ini sebelum pukul 15.00 ya. Thanks!”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Cek angka pencapaian tiap area di laporan minggu ini.\n*Why* - Angkanya dipakai di meeting sales besok.\n*Call to Action* - Kirim hasil pengecekan sebelum pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "LANJUT_QUIZ_02"
+    },
+    {
+      "id": "FEEDBACK_C",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah B.*\n\n*Not clear enough.* Bagian yang perlu dicek dan hasil yang ditunggu masih belum jelas.\n\n*Contoh yang lebih jelas*\n“Hi, bisa tolong cek laporan penjualan minggu ini, khususnya angka pencapaian tiap area?\n\nKita perlu memastikan angkanya sesuai sebelum dipakai di meeting sales besok.\n\nTolong kirim hasil pengecekannya hari ini sebelum pukul 15.00 ya. Thanks!”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Cek angka pencapaian tiap area di laporan minggu ini.\n*Why* - Angkanya dipakai di meeting sales besok.\n*Call to Action* - Kirim hasil pengecekan sebelum pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "LANJUT_QUIZ_02"
+    },
+    {
+      "id": "LANJUT_QUIZ_02",
+      "send": [
+        {
+          "type": "image",
+          "url": "https://files.bpcontent.cloud/2026/12/06/12/20261206122104-A0RBPYGH.png",
+          "caption": "*Simulasi 02/04 - Slack*"
+        },
+        {
+          "type": "text",
+          "text": "Tim sudah tahu update apa yang perlu dikirim?\n\nA. Sudah\nB. Belum\n\nKetik *A* atau *B*."
+        }
+      ],
+      "expect": {
+        "kind": "choice",
+        "options": [
+          "A",
+          "B"
+        ],
+        "store_as": "jawabanQuiz02",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *A* atau *B* ya."
+      },
+      "branch": {
+        "A": "FEEDBACK_02_A",
+        "B": "FEEDBACK_02_B",
+        "*": "FEEDBACK_02_C"
+      }
+    },
+    {
+      "id": "FEEDBACK_02_A",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah B.*\n\n*Not clear enough.* Tim belum tahu informasi apa yang harus dilaporkan dan kapan update dibutuhkan.\n\n*Contoh yang lebih jelas*\n“Hi team, please share the latest campaign progress, including content production status, advertising preparation, and any outstanding issues.\n\nWe need to identify potential delays before the campaign launch next Monday.\n\nPlease post your updates in this thread by 3 PM today.”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Laporkan status konten, persiapan iklan, dan hambatan.\n*Why* - Supaya risiko keterlambatan ketahuan sebelum peluncuran.\n*Call to Action* - Tulis update di thread ini paling lambat pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "Standard1__1"
+    },
+    {
+      "id": "FEEDBACK_02_B",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Tepat!*\n\n*Not clear enough.* Tim belum tahu informasi apa yang harus dilaporkan dan kapan update dibutuhkan.\n\n*Contoh yang lebih jelas*\n“Hi team, please share the latest campaign progress, including content production status, advertising preparation, and any outstanding issues.\n\nWe need to identify potential delays before the campaign launch next Monday.\n\nPlease post your updates in this thread by 3 PM today.”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Laporkan status konten, persiapan iklan, dan hambatan.\n*Why* - Supaya risiko keterlambatan ketahuan sebelum peluncuran.\n*Call to Action* - Tulis update di thread ini paling lambat pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "Standard1__1"
+    },
+    {
+      "id": "FEEDBACK_02_C",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah B.*\n\n*Not clear enough.* Tim belum tahu informasi apa yang harus dilaporkan dan kapan update dibutuhkan.\n\n*Contoh yang lebih jelas*\n“Hi team, please share the latest campaign progress, including content production status, advertising preparation, and any outstanding issues.\n\nWe need to identify potential delays before the campaign launch next Monday.\n\nPlease post your updates in this thread by 3 PM today.”\n\n*Kenapa pesan ini lebih jelas?*\n\n*What* - Laporkan status konten, persiapan iklan, dan hambatan.\n*Why* - Supaya risiko keterlambatan ketahuan sebelum peluncuran.\n*Call to Action* - Tulis update di thread ini paling lambat pukul 15.00 hari ini.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "Standard1__1"
+    },
+    {
+      "id": "OUTRO_LESSON_01",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Lesson 1 selesai! 👏*\n\nSebelum kirim chat, email, atau kasih instruksi langsung, cek tiga hal ini:\n\n*1. What* - Orangnya tahu apa yang perlu dikerjakan?\n*2. Why* - Dia paham kenapa itu penting?\n*3. Call to Action* - Dia tahu langkah berikutnya dan kapan perlu dilakukan?\n\nKalau alasannya sudah jelas dari situasi, cukup sampaikan detail yang dibutuhkan. Setelah sekali baca atau dengar, orangnya bisa langsung bertindak tanpa perlu menebak.\n\n*Don’t Make People Guess.*\n\nDi Lesson 2, kamu akan latihan menyusun pesanmu sendiri dengan pola yang sama."
+        }
+      ]
+    },
+    {
+      "id": "Standard1__1",
+      "send": [
+        {
+          "type": "image",
+          "url": "https://files.bpcontent.cloud/2026/12/06/12/20261206123323-RXYWM2ZC.png",
+          "caption": "*Simulasi 03/04 - Gmail*"
+        },
+        {
+          "type": "text",
+          "text": "Kalau kamu jadi Sarah, apakah email ini sudah cukup jelas untuk ditindaklanjuti?\n\nA. Sudah\nB. Belum\n\nKetik *A* atau *B*."
+        }
+      ],
+      "expect": {
+        "kind": "choice",
+        "options": [
+          "A",
+          "B"
+        ],
+        "store_as": "workflowjawabanSim03",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *A* atau *B* ya."
+      },
+      "next": "Standard1__2"
+    },
+    {
+      "id": "Standard1__2",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah A - Sudah.*\n\nSarah sudah tahu apa yang harus dicek, kenapa laporan itu dibutuhkan, dan kapan dia perlu mengirim hasil pengecekannya.\n\n*Kenapa email ini cukup jelas?*\n\n*What* - Cek apakah angka penjualan tiap wilayah di laporan terlampir cocok dengan data terbaru.\n*Why* - Laporan itu akan dipakai di rapat manajemen hari Kamis.\n*Call to Action* - Kirim hasil pengecekan paling lambat Rabu pukul 12 siang.\n\nKetik *LANJUT* untuk masuk ke simulasi berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "LANJUT",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *LANJUT* ya."
+      },
+      "next": "Standard2__1"
+    },
+    {
+      "id": "Standard2__1",
+      "send": [
+        {
+          "type": "video",
+          "url": "https://files.bpcontent.cloud/2026/12/06/12/20261206123409-P7DX24R5.mp4",
+          "caption": "*Simulasi 04/04 - Roleplay*"
+        },
+        {
+          "type": "text",
+          "text": "Apakah instruksi tadi cukup jelas untuk langsung dikerjakan?\n\nA. Sudah\nB. Belum\n\nKetik *A* atau *B*."
+        }
+      ],
+      "expect": {
+        "kind": "choice",
+        "options": [
+          "A",
+          "B"
+        ],
+        "store_as": "workflowjawabanSim04",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *A* atau *B* ya."
+      },
+      "next": "Standard2__2"
+    },
+    {
+      "id": "Standard2__2",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Jawaban yang tepat adalah B.*\n\n*Not clear enough.* Kita sudah tahu presentasinya perlu direvisi sebelum meeting. Tapi belum jelas bagian mana yang perlu diperbaiki dan kapan revisinya harus dikirim.\n\n*Contoh instruksi yang lebih jelas*\n“Could you update the sales figures on slide 4 and check the summary on slide 5? We’ll discuss both slides in tomorrow’s meeting. Please send me the revised deck by 3 p.m. today.”\n\n*Kenapa instruksi ini lebih jelas?*\n\n*What* - Perbarui angka penjualan di slide 4 dan cek ringkasan di slide 5.\n*Why* - Kedua slide akan dibahas di meeting besok.\n*Call to Action* - Kirim revisi sebelum jam 3 sore hari ini.\n\nKetik *SIMPAN* untuk mencatat hasil belajarmu."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "SIMPAN",
+        "retry_message": "Maaf, jawabanmu belum terbaca. Ketik *SIMPAN* ya."
+      },
+      "next": "OUTRO_LESSON_01"
+    }
+  ]
+}

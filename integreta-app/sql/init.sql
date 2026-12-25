@@ -1,0 +1,12 @@
+-- Dijalankan Docker HANYA saat volume Postgres masih kosong
+-- (docker-entrypoint-initdb.d). Karena itu file ini sengaja dibuat seminimal
+-- mungkin: hanya ekstensi yang memang harus ada sebelum apa pun.
+--
+-- Seluruh skema tabel ada di sql/migrations/ dan dipasang dengan:
+--
+--     python scripts/migrate.py
+--
+-- Jangan menambahkan CREATE TABLE di sini. Kalau ditaruh di sini, perubahannya
+-- tidak akan pernah terpasang di database yang volumenya sudah berisi data -
+-- diam-diam, tanpa error.
+CREATE EXTENSION IF NOT EXISTS vector;

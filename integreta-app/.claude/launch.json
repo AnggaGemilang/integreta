@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "integreta-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "/home/angga/Documents/integreta-web", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

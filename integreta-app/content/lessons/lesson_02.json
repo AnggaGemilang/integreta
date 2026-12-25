@@ -1,0 +1,186 @@
+{
+  "lesson_id": "LESSON_02",
+  "title": "Clear Communication Lesson 2",
+  "trigger": "ADAPTIF",
+  "day": 2,
+  "start": "INTRO",
+  "steps": [
+    {
+      "id": "INTRO",
+      "send": [
+        {
+          "type": "text",
+          "text": "Halo! 👋\n\n*Welcome back to Clear Communication Lesson 2*\n\nDi Lesson 1, kita udah belajar cara menyampaikan informasi dengan jelas lewat 3 formula singkat:\n*What* - hal penting yang harus diketahui.\n*Why* - kenapa itu penting.\n*Call to Action* - apa yang harus dilakukan.\n\nDi Lesson 2, kita akan mempraktikkan 3 formula tersebut di situasi yang berbeda. Yuk, kita lihat seberapa jelas kamu bisa menyampaikan sesuatu!\n\nKetik *1* untuk memulai."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "1"
+      },
+      "next": "LATIHAN_01"
+    },
+    {
+      "id": "LATIHAN_01",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Latihan 01/02*\n\n*Situasi yang dihadapi:*\nPresentasi ke klien pindah jadwal:\nKamis 10.00 → Jumat 09.00\n\nKlien minta data penjualan terbaru.\nData itu baru tersedia Kamis sore.\n\n*Tugas kamu:*\nSampaikan ke Nadia, teman satu timmu.\nMinta dia update slide data penjualan dan kirim versi finalnya Kamis 17.00, supaya sempat dicek sebelum presentasi.\n\nSampaikan dengan jelas pakai formula What, Why, dan Call to Action."
+        },
+        {
+          "type": "text",
+          "text": "Apa yang mau kamu bilang ke Nadia? Ketik jawabanmu atau kirim voice note, ya."
+        }
+      ],
+      "expect": {
+        "kind": "free_text",
+        "store_as": "jawabanLatihan01",
+        "retry_message": "Coba tulis jawabanmu dalam satu atau dua kalimat ya, seolah kamu benar-benar mengirim pesan itu.",
+        "classify": {
+          "classes": {
+            "di_luar_kasus": "Di luar kasus: participant does not attempt that message, discusses another topic, or only gives a greeting/very short non-message.",
+            "relevan": "Upaya relevan: participant attempts to convey the situation to Nadia, even if incomplete, unclear, or factually imperfect."
+          },
+          "default": "relevan",
+          "context": "Kasus: presentasi ke klien pindah Kamis 10.00 menjadi Jumat 09.00; klien minta data penjualan terbaru yang baru tersedia Kamis sore. Tugas peserta: menyampaikan kepada Nadia, teman satu tim, dan meminta dia update slide data penjualan serta kirim versi final Kamis 17.00 supaya sempat dicek sebelum presentasi. Kategorikan isi jawaban saja. Jawaban:"
+        }
+      },
+      "branch": {
+        "relevan": "FEEDBACK_01",
+        "di_luar_kasus": "ULANG_01",
+        "*": "FEEDBACK_01"
+      }
+    },
+    {
+      "id": "ULANG_01",
+      "send": [
+        {
+          "type": "text",
+          "text": "Yuk coba sampaikan lagi ke Nadia sesuai situasinya.\n\nIngat kasusnya: presentasi klien pindah ke Jumat pukul 09.00, data penjualan terbaru baru tersedia Kamis sore. Sampaikan hal penting yang harus diketahui, kenapa itu penting, lalu minta Nadia update slide dan kirim versi final Kamis pukul 17.00.\n\nBoleh diketik atau lewat voice note. Kalau voice note tidak terbaca, ketik saja jawabannya ya."
+        }
+      ],
+      "expect": {
+        "kind": "free_text",
+        "store_as": "jawabanLatihan01",
+        "retry_message": "Coba tulis jawabanmu dalam satu atau dua kalimat ya, seolah kamu benar-benar mengirim pesan itu.",
+        "classify": {
+          "classes": {
+            "relevan": "Upaya relevan: participant attempts to convey the presentation schedule/data situation to Nadia and/or asks her to update/send final slide, even if incomplete or too formal.",
+            "di_luar_kasus": "Di luar kasus: participant does not attempt that message, discusses another topic, or only gives a greeting/acknowledgement."
+          },
+          "default": "relevan",
+          "context": "Kasus: presentasi ke klien pindah Kamis 10.00 menjadi Jumat 09.00; klien minta data penjualan terbaru yang baru tersedia Kamis sore. Tugas peserta: menyampaikan kepada Nadia, teman satu tim, dan meminta dia update slide data penjualan serta kirim versi final Kamis 17.00 supaya sempat dicek sebelum presentasi. Kategorikan isi jawaban saja. Jawaban:"
+        }
+      },
+      "branch": {
+        "relevan": "FEEDBACK_01",
+        "di_luar_kasus": "FEEDBACK_01",
+        "*": "FEEDBACK_01"
+      }
+    },
+    {
+      "id": "FEEDBACK_01",
+      "send": [
+        {
+          "type": "generated",
+          "prompt": "Kamu penilai Latihan 01 Clear Communication kepada Nadia, teman satu tim. Nilai HANYA dengan rubrik mandiri ini; abaikan aturan lain.\n\nJawaban peserta: {{jawaban}}\n\nPRINSIP: Nilai makna, bukan kata persis. Urutan boleh beda dan label What/Why/Call to Action tidak wajib disebut peserta. Parafrase jam/tanggal diterima (Jumat jam 9 pagi = Jumat 09.00; Kamis jam 5 sore = Kamis 17.00). Typo kecil dan kata pengisi voice note tidak mengurangi skor. Gaya terpisah dan tidak pernah mengubah skor.\n✅ = Nadia paham/tahu harus apa tanpa bertanya balik (1 poin). ⚠️ = ada, tetapi bagian penting belum jelas sehingga Nadia masih harus bertanya balik (0 poin). ❌ = tidak ada atau salah (0 poin). Fakta opsional tidak pernah mengurangi poin dan tidak boleh membuat unsur jadi ⚠️; boleh disebut sebagai saran kecil sambil tetap ✅.\n\nWHAT ✅ bila DUA-DUANYA jelas: (1) presentasi (klien) jadi/pindah/mundur ke Jumat 09.00, dan (2) data/angka penjualan terbaru dibutuhkan/diminta untuk presentasi itu. Kata \"klien\"/\"minta\" tidak wajib bila kebutuhan data terbaru jelas dari konteks. Jadwal lama Kamis 10.00 opsional. Bila hanya satu bagian jelas, ⚠️. Bila tidak ada/salah, ❌.\nWHY ✅ bila jelas data terbaru baru tersedia/baru ada/baru keluar Kamis sore, termasuk \"belum bisa diambil sekarang\" bila dikaitkan dengan Kamis sore. Bila alasan kabur tanpa Kamis sore, ⚠️. Bila tidak ada, ❌.\nCALL TO ACTION ✅ bila DUA-DUANYA jelas: (1) update/perbarui slide data penjualan (memakai data terbaru), dan (2) kirim versi finalnya Kamis 17.00. Tujuan supaya sempat dicek/diiksa opsional. Bila hanya update tanpa final/deadline, atau hanya sebagian, ⚠️. Bila tidak ada/salah, ❌.\nGAYA ✅ bila akrab/santai sampai semi-formal dan sopan untuk teman tim. ⚠️ bila terlalu formal/kaku (mis. \"Dengan hormat\", \"Mohon kiranya Anda\") atau terlalu kasar. Gaya tidak mengubah skor: isi ideal yang terlalu formal tetap dapat skor isi penuh dengan Gaya ⚠️.\n\nKALIBRASI WAJIB:\n- \"Nadia, presentasi klien jadi Jumat pagi jam sembilan. Klien minta angka penjualan paling baru, tapi datanya baru ada Kamis sore. Bisa tolong perbarui slide-nya dan kirim versi final Kamis sore jam lima? Biar masih sempat kita periksa bareng.\" = What ✅ Why ✅ Call to Action ✅, skor 3, Gaya ✅.\n- Urutan terbalik tetap penuh bila semua makna ada, mis. CTA disebut dulu lalu presentasi Jumat jam 9 pagi dan data terbaru baru keluar Kamis sore = skor 3, Gaya ✅ bila akrab.\n- \"Nadia, presentasi pindah ke Jumat 09.00. Tolong update slide data penjualan ya.\" = What ⚠️ (belum menyebut data terbaru), Why ❌, Call to Action ⚠️ (belum final/deadline), skor 0.\n- Isi ideal lengkap tetapi sangat formal = skor 3, Gaya ⚠️ terlalu formal.\n\nSkor = jumlah ✅ pada What, Why, Call to Action saja. Tulis skor SATU KALI saja, hanya di baris pertama; jangan ulangi angka skor di baris lain.\nFORMAT OUTPUT PERSIS, tanpa baris lain:\n*[Label] Skor kamu X/3*\n✅/⚠️/❌ *What* - [penjelasan singkat berdasarkan jawaban]\n✅/⚠️/❌ *Why* - [penjelasan singkat]\n✅/⚠️/❌ *Call to Action* - [penjelasan singkat]\n✅/⚠️ *Gaya* - [sudah pas/terlalu formal/terlalu kasar + alasan singkat]\nBaris pertama persis salah satu: *Sempurna! 🎉 Skor kamu 3/3* / *Bagus! 👏 Skor kamu 2/3* / *Lumayan! 🌱 Skor kamu 1/3* / *Belum jelas, yuk kita lihat contohnya. Skor kamu 0/3*\nHANYA bila skor di bawah 3, tambahkan baris terakhir: *Contoh yang lebih jelas:* \"Nadia, presentasi klien jadi Jumat 09.00 dan klien minta data penjualan terbaru. Datanya baru tersedia Kamis sore, jadi tolong update slide data penjualan dan kirim versi final Kamis 17.00 ya, biar sempat dicek.\"\nBila skor 3, JANGAN tampilkan contoh. Jangan tambahkan transisi, instruksi ketik/LANJUT, atau baris apa pun setelah baris terakhir.",
+          "fallback": "Terima kasih, jawabanmu sudah tercatat. Maaf, penilaian otomatisnya sedang tidak bisa dipakai, jadi ulasannya belum bisa saya tampilkan."
+        },
+        {
+          "type": "text",
+          "text": "Ketik *1* untuk masuk ke latihan berikutnya."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "1"
+      },
+      "next": "LATIHAN_02"
+    },
+    {
+      "id": "LATIHAN_02",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Latihan 02/02*\n\n*Situasi yang dihadapi:*\nAda 2 pekerjaan penting, sama-sama harus selesai Jumat:\n- Laporan meeting manajemen, diminta Ibu Ratna.\n- Data untuk klien besar, diteruskan tim Sales hari ini.\n\nTim kamu hanya bisa menyelesaikan satu dengan baik tepat waktu. Kalau dua-duanya dipaksakan, risikonya terlambat atau hasilnya kurang bagus.\n\n*Tugas kamu:*\nSampaikan ke Ibu Ratna, atasan langsung yang kamu segani.\nMinta arahannya hari ini: mana yang harus diprioritaskan dulu?\n\nSampaikan dengan jelas pakai formula What, Why, dan Call to Action."
+        },
+        {
+          "type": "text",
+          "text": "Apa yang mau kamu bilang ke Ibu Ratna? Ketik jawabanmu atau kirim voice note, ya."
+        }
+      ],
+      "expect": {
+        "kind": "free_text",
+        "store_as": "jawabanLatihan02",
+        "retry_message": "Coba tulis jawabanmu dalam satu atau dua kalimat ya, seolah kamu benar-benar mengirim pesan itu.",
+        "classify": {
+          "classes": {
+            "di_luar_kasus": "Di luar kasus: participant does not attempt that message, discusses another topic, or only gives a greeting/very short non-message.",
+            "relevan": "Upaya relevan: participant attempts to convey the two-job priority conflict to Ibu Ratna and/or ask for her direction, even if incomplete, unclear, or factually imperfect."
+          },
+          "default": "relevan",
+          "context": "Kasus: ada 2 pekerjaan penting yang harus selesai Jumat, yaitu laporan meeting manajemen yang diminta Ibu Ratna dan data untuk klien besar yang diteruskan tim Sales hari ini; tim hanya bisa menyelesaikan satu dengan baik tepat waktu, dan kalau dua-duanya dipaksakan risikonya dua-duanya terlambat atau hasilnya kurang bagus. Tugas peserta: menyampaikan kepada Ibu Ratna, atasan langsung yang disegani, dan meminta arahannya hari ini mana yang harus diprioritaskan dulu. Kategorikan isi jawaban saja. Jawaban:"
+        }
+      },
+      "branch": {
+        "relevan": "FEEDBACK_02",
+        "di_luar_kasus": "ULANG_02",
+        "*": "FEEDBACK_02"
+      }
+    },
+    {
+      "id": "ULANG_02",
+      "send": [
+        {
+          "type": "text",
+          "text": "Yuk coba sampaikan lagi ke Ibu Ratna sesuai situasinya.\n\nIngat kasusnya: ada 2 pekerjaan yang sama-sama harus selesai Jumat, tetapi tim hanya bisa menyelesaikan satu dengan baik. Sampaikan hal penting yang harus diketahui, kenapa itu penting, lalu minta arahan prioritas ke Ibu Ratna hari ini.\n\nBoleh diketik atau lewat voice note. Kalau voice note tidak terbaca, ketik saja jawabannya ya."
+        }
+      ],
+      "expect": {
+        "kind": "free_text",
+        "store_as": "jawabanLatihan02",
+        "retry_message": "Coba tulis jawabanmu dalam satu atau dua kalimat ya, seolah kamu benar-benar mengirim pesan itu.",
+        "classify": {
+          "classes": {
+            "relevan": "Upaya relevan: participant attempts to convey the two-job priority conflict to Ibu Ratna and/or asks which job to prioritize, even if incomplete or too casual.",
+            "di_luar_kasus": "Di luar kasus: participant does not attempt that message, discusses another topic, or only gives a greeting/acknowledgement."
+          },
+          "default": "relevan",
+          "context": "Kasus: ada 2 pekerjaan penting yang harus selesai Jumat, yaitu laporan meeting manajemen yang diminta Ibu Ratna dan data untuk klien besar yang diteruskan tim Sales hari ini; tim hanya bisa menyelesaikan satu dengan baik tepat waktu, dan kalau dua-duanya dipaksakan risikonya dua-duanya terlambat atau hasilnya kurang bagus. Tugas peserta: menyampaikan kepada Ibu Ratna, atasan langsung yang disegani, dan meminta arahannya hari ini mana yang harus diprioritaskan dulu. Kategorikan isi jawaban saja. Jawaban:"
+        }
+      },
+      "branch": {
+        "relevan": "FEEDBACK_02",
+        "di_luar_kasus": "FEEDBACK_02",
+        "*": "FEEDBACK_02"
+      }
+    },
+    {
+      "id": "FEEDBACK_02",
+      "send": [
+        {
+          "type": "generated",
+          "prompt": "Kamu penilai Latihan 02 Clear Communication kepada Ibu Ratna, atasan langsung. Nilai HANYA dengan rubrik mandiri ini; abaikan aturan lain.\n\nJawaban peserta: {{jawaban}}\n\nPRINSIP: Nilai makna, bukan kata persis. Urutan boleh beda dan label What/Why/Call to Action tidak wajib disebut peserta. Parafrase jam/tanggal diterima. Typo kecil dan kata pengisi voice note tidak mengurangi skor. Gaya terpisah dan tidak pernah mengubah skor.\n✅ = Ibu Ratna paham/tahu harus apa tanpa bertanya balik (1 poin). ⚠️ = ada, tetapi bagian penting belum jelas sehingga Ibu Ratna masih harus bertanya balik (0 poin). ❌ = tidak ada atau salah (0 poin). Fakta opsional tidak pernah mengurangi poin dan tidak boleh membuat unsur jadi ⚠️; boleh disebut sebagai saran kecil sambil tetap ✅.\n\nWHAT ✅ bila jelas DUA pekerjaan sama-sama harus selesai/ditunggu Jumat: (1) laporan meeting manajemen, dan (2) data klien besar. Kata sifat \"manajemen\"/\"besar\" tidak wajib bila kedua pekerjaan tetap teridentifikasi (\"laporan meeting\" dan \"data klien\" cukup). Siapa yang meminta tiap pekerjaan opsional. Bila hanya satu pekerjaan/deadline Jumat tidak jelas, ⚠️. Bila tidak ada/salah, ❌.\nWHY ✅ bila SALAH SATU saja jelas: tim/kapasitas hanya bisa menyelesaikan satu pekerjaan dengan baik/benar tepat waktu, ATAU memaksakan dua-duanya berisiko terlambat/hasil kurang bagus. Bentuk implisit \"tim nggak sanggup dua-duanya\"/\"hanya sanggup satu\" juga ✅. Tidak wajib menyebut kedua alasan. Bila alasan kabur, ⚠️. Bila tidak ada, ❌.\nCALL TO ACTION ✅ bila peserta meminta arahan/keputusan Ibu Ratna mana yang diprioritaskan/dikerjakan lebih dulu, termasuk bentuk pertanyaan seperti \"Mana yang diprioritaskan?\" Kata \"hari ini\" opsional. Bila hanya menyinggung prioritas tanpa meminta arahan, ⚠️. Bila tidak ada/salah, ❌.\nGAYA ✅ bila semi-formal sampai formal, sopan, dan meminta arahan bukan memerintah atasan. ⚠️ bila terlalu casual/santai untuk atasan (mis. \"kerjaan\", \"ngerjain\", \"enaknya\", \"nih\") atau terdengar memerintah. Gaya tidak mengubah skor: isi ideal yang terlalu casual tetap dapat skor isi penuh dengan Gaya ⚠️.\n\nKALIBRASI WAJIB:\n- \"Ibu, saya perlu arahan Ibu soal prioritas. Ada laporan untuk meeting manajemen dan data klien besar, dua-duanya ditunggu Jumat. Kapasitas tim hanya cukup untuk satu yang dikerjakan dengan benar. Menurut Ibu, mana yang saya kerjakan lebih dulu?\" = What ✅ Why ✅ Call to Action ✅, skor 3, Gaya ✅.\n- Urutan terbalik tetap penuh bila semua makna ada, mis. minta arahan disebut dulu lalu dua pekerjaan Jumat dan tim hanya sanggup satu = skor 3.\n- \"Bu, ada dua pekerjaan harus selesai Jumat, laporan meeting dan data klien. Mana yang diprioritaskan?\" = What ✅, Why ❌ (tidak ada alasan kapasitas/risiko), Call to Action ✅, skor 2.\n- Isi ideal lengkap tetapi sangat casual kepada atasan = skor 3, Gaya ⚠️ terlalu casual.\n\nSkor = jumlah ✅ pada What, Why, Call to Action saja. Tulis skor SATU KALI saja, hanya di baris pertama; jangan ulangi angka skor di baris lain.\nFORMAT OUTPUT PERSIS, tanpa baris lain:\n*[Label] Skor kamu X/3*\n✅/⚠️/❌ *What* - [penjelasan singkat berdasarkan jawaban]\n✅/⚠️/❌ *Why* - [penjelasan singkat]\n✅/⚠️/❌ *Call to Action* - [penjelasan singkat]\n✅/⚠️ *Gaya* - [sudah pas/terlalu casual/kurang sopan + alasan singkat]\nBaris pertama persis salah satu: *Sempurna! 🎉 Skor kamu 3/3* / *Bagus! 👏 Skor kamu 2/3* / *Lumayan! 🌱 Skor kamu 1/3* / *Belum jelas, yuk kita lihat contohnya. Skor kamu 0/3*\nHANYA bila skor di bawah 3, tambahkan baris terakhir: *Contoh yang lebih jelas:* \"Ibu Ratna, mohon arahannya. Ada laporan meeting manajemen dan data klien besar, dua-duanya harus selesai Jumat, tetapi tim hanya bisa menyelesaikan satu dengan baik tepat waktu. Menurut Ibu, mana yang sebaiknya saya prioritaskan?\"\nBila skor 3, JANGAN tampilkan contoh. Jangan tambahkan transisi, instruksi ketik/SELESAI, atau baris apa pun setelah baris terakhir.",
+          "fallback": "Terima kasih, jawabanmu sudah tercatat. Maaf, penilaian otomatisnya sedang tidak bisa dipakai, jadi ulasannya belum bisa saya tampilkan."
+        },
+        {
+          "type": "text",
+          "text": "Ketik *1* untuk mencatat bahwa kamu sudah menuntaskan latihan."
+        }
+      ],
+      "expect": {
+        "kind": "keyword",
+        "keyword": "1"
+      },
+      "next": "OUTRO"
+    },
+    {
+      "id": "OUTRO",
+      "send": [
+        {
+          "type": "text",
+          "text": "*Lesson 2 selesai! 👏*\n\nKamu sudah berlatih menyampaikan informasi ke teman satu tim dan ke atasan.\n\nIngat 3 formulanya:\n*What* - hal penting yang harus diketahui.\n*Why* - kenapa itu penting.\n*Call to Action* - apa yang harus dilakukan.\n\nSesuaikan juga gaya bicaramu dengan orang yang diajak bicara.\n\nAturan simpelnya: *Don't Make People Guess.*\n\nCoba pakai 3 formula ini saat menyampaikan sesuatu berikutnya ya. Sampai ketemu di lesson berikutnya! 🌱"
+        }
+      ]
+    }
+  ]
+}
