@@ -118,13 +118,19 @@ class OpenRouterClient:
         return response.choices[0].message.content, usage
 
     def generate_answer(
-        self, question: str, context_chunks: list[str], history: list[tuple[str, str]]
+        self,
+        question: str,
+        context_chunks: list[str],
+        history: list[tuple[str, str]],
+        prompt: PromptOptions | None = None,
     ) -> tuple[str, LlmUsage]:
         context_block = (
             "\n\n---\n\n".join(context_chunks) if context_chunks else "(tidak ada konteks relevan)"
         )
 
-        messages = [{"role": "system", "content": build_system_prompt(self._prompt_options)}]
+        messages = [
+            {"role": "system", "content": build_system_prompt(prompt or self._prompt_options)}
+        ]
         for role, text in history:
             messages.append(
                 {"role": "user" if role == "user" else "assistant", "content": text}

@@ -50,11 +50,10 @@ class FakeAgentCatalog:
         return self.s["lesson"]
 
     def rag_config_for(self, ref):
-        return RagConfig(
-            greeting=WELCOME_MESSAGE,
-            end_message="Terima kasih.",
-            persona="Kamu Tanya HR.",
-        )
+        return self.s["rag_config"]
+
+    def document_ids_for(self, ref):
+        return self.s["dokumen_agent"]
 
 
 class FakeSessionStore:
@@ -183,8 +182,10 @@ class FakeRag:
     def __init__(self, state):
         self.s = state
 
-    def answer_question(self, question, history):
+    def answer_question(self, question, history, settings=None, prompt=None):
         self.s["pertanyaan"].append(question)
+        self.s["rag_settings"].append(settings)
+        self.s["rag_prompt"].append(prompt)
         return RagAnswer(
             answer="JAWABAN",
             escalated=False,
@@ -236,6 +237,15 @@ def harness():
         # Agent yang menyambut pesan tak dikenali. None = tampilkan menu.
         "agent_default": HR,
         "lesson": None,
+        # Dokumen yang boleh dibaca agent tanya jawab. Kosong = semuanya.
+        "dokumen_agent": [],
+        "rag_config": RagConfig(
+            greeting=WELCOME_MESSAGE,
+            end_message="Terima kasih.",
+            persona="Kamu Tanya HR.",
+        ),
+        "rag_settings": [],
+        "rag_prompt": [],
     }
     state["pelajaran"] = FakeLessonUseCase(state)
     state["chat"] = ChatUseCase(
@@ -531,3 +541,52 @@ class TestSessionRecords:
         # no log row slips through unjudged.
         harness["chat"].ask("628111", "Berapa plafon MCU?")
         assert harness["log"][0]["outcome"] == "answered"
+
+
+class TestTheAnsweringAgentShapesTheSearch:
+    """Config milik agent harus benar-benar sampai ke pencarian.
+
+    Sebelum ini, top_k, ambang, persona, dan instruksi tambahan tersimpan di
+    baris agent tapi tidak pernah dipakai menjawab - tersetel, terlihat benar
+    di dashboard, dan tidak berpengaruh apa pun."""
+
+    def test_the_agents_documents_scope_the_search(self, harness):
+        harness["dokumen_agent"] = [3, 7]
+        harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")
+        assert harness["rag_settings"][0].document_ids == (3, 7)
+
+    def test_no_assigned_documents_means_every_document(self, harness):
+        # Bukan "tidak boleh membaca apa pun": agent yang baru dibuat harus
+        # tetap bisa menjawab sebelum ada yang sempat memilihkan dokumennya.
+        harness["dokumen_agent"] = []
+        harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")
+        assert harness["rag_settings"][0].document_ids == ()
+
+    def test_the_agents_numbers_are_the_ones_used(self, harness):
+        harness["rag_config"] = RagConfig(
+            greeting="halo", end_message="dah", persona="Kamu asisten SOP.",
+            top_k=11, relevance_threshold=0.42,
+        )
+        harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")
+        settings = harness["rag_settings"][0]
+        assert (settings.top_k, settings.relevance_threshold) == (11, 0.42)
+
+    def test_the_agents_persona_reaches_the_prompt(self, harness):
+        harness["rag_config"] = RagConfig(
+            greeting="halo", end_message="dah",
+            persona="Kamu asisten SOP teknis {perusahaan}.",
+            extra_instructions="Sebut nomor ekstensi IT kalau ditanya.",
+        )
+        harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")
+        prompt = harness["rag_prompt"][0]
+        assert "SOP teknis" in prompt.persona
+        assert "ekstensi IT" in prompt.extra_instructions
+
+    def test_a_session_with_no_resolvable_agent_still_gets_answered(self, harness):
+        """Sesi yang ditulis sebelum ada agent tidak punya slug yang bisa
+        dicari. Orangnya tetap harus dijawab dengan setelan tenant, bukan
+        didiamkan."""
+        harness["pelajaran"].s["attempt"] = None
+        harness["chat"]._agents.by_slug = lambda slug: None
+        result = harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")
+        assert result.status == "greeted"

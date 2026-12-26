@@ -32,7 +32,8 @@ from app.core.usecase.lesson import (
     VOICE_DURING_LESSON_MESSAGE,
     LessonUseCase,
 )
-from app.core.usecase.rag import RagUseCase
+from app.core.domain.hr_prompt import PromptOptions
+from app.core.usecase.rag import RagSettings, RagUseCase
 from app.core.usecase.voice_note import VoiceNoteError, VoiceNoteUseCase
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ class ChatUseCase:
         voice: VoiceNoteUseCase,
         rules: FormatRules = DEFAULT_RULES,
         test_numbers: Collection[str] = (),
+        company_name: str = "perusahaan",
     ) -> None:
         self._sessions = sessions
         self._employees = employees
@@ -63,6 +65,7 @@ class ChatUseCase:
         self._voice = voice
         self._rules = rules
         self._test_numbers = test_numbers
+        self._company_name = company_name
 
     # -------------------------------------------------------------- entry point
 
@@ -96,7 +99,7 @@ class ChatUseCase:
         if routing.intent is Intent.SUBMIT_TRANSCRIPT:
             submitted = self._sessions.pop_pending_transcript(session_id)
             logger.info("Transcript confirmed by the user | session=%s", session_id)
-            return self._answer(session_id, submitted or "")
+            return self._answer(session_id, submitted or "", active)
 
         # An ordinary text message cancels a transcript left hanging - the user
         # has clearly chosen to type it again rather than send what we heard.
@@ -116,7 +119,7 @@ class ChatUseCase:
             # triggering message itself is not answered as a question.
             return self._greet(session_id)
 
-        return self._answer(session_id, text)
+        return self._answer(session_id, text, active)
 
     def start_agent(self, session_id: str, agent) -> ChatAskResponse:
         """Start one agent for one number.
@@ -247,8 +250,8 @@ class ChatUseCase:
         lines = "\n".join(f"- *{a.trigger}* : {a.name}" for a in agents)
         return f"{WELCOME_MESSAGE}\n\nKetik salah satu ini:\n{lines}"
 
-    def _answer(self, session_id: str, question: str) -> ChatAskResponse:
-        result = self.ask(session_id=session_id, question=question)
+    def _answer(self, session_id: str, question: str, agent: AgentRef | None = None) -> ChatAskResponse:
+        result = self.ask(session_id=session_id, question=question, agent=agent)
         return ChatAskResponse(
             reply=finalize(result.answer, self._rules, with_closing=True),
             status="answered",
@@ -287,7 +290,9 @@ class ChatUseCase:
 
     # ------------------------------------------------------------ question path
 
-    def ask(self, session_id: str, question: str) -> RagAnswer:
+    def ask(
+        self, session_id: str, question: str, agent: AgentRef | None = None
+    ) -> RagAnswer:
         """The one way into question answering, used by /chat/ask as well."""
         logger.info("Processing question | session=%s", session_id)
         logger.debug("Question body | session=%s | question=%r", session_id, question)
@@ -295,7 +300,8 @@ class ChatUseCase:
         history = self._history(session_id)
         logger.debug("Session history read | session=%s | turns=%d", session_id, len(history))
 
-        result = self._rag.answer_question(question, history)
+        settings, prompt = self._rag_profile(agent)
+        result = self._rag.answer_question(question, history, settings, prompt)
         logger.info(
             "RAG done | session=%s | escalated=%s | top_similarity=%.4f",
             session_id, result.escalated, result.top_similarity,
@@ -324,6 +330,35 @@ class ChatUseCase:
         logger.debug("Conversation log stored | session=%s", session_id)
 
         return result
+
+    def _rag_profile(self, agent: AgentRef | None) -> tuple[RagSettings | None, PromptOptions | None]:
+        """Turn the active agent's config into what one answer needs.
+
+        None for both means "use what the container was built with", which is
+        what happens when no agent could be resolved - a session written before
+        agents existed, say. Falling back to the tenant defaults keeps that
+        person answered rather than silently broken."""
+        if agent is None or agent.kind != "rag":
+            return None, None
+        config = self._agents.rag_config_for(agent)
+        if config is None:
+            return None, None
+
+        documents = self._agents.document_ids_for(agent)
+        settings = RagSettings(
+            top_k=config.top_k,
+            relevance_threshold=config.relevance_threshold,
+            document_ids=tuple(documents),
+        )
+        prompt = PromptOptions(
+            perusahaan=self._company_name,
+            structure_enabled=config.structure_enabled,
+            bold_char=self._rules.bold_char,
+            max_chars=config.max_chars,
+            persona=config.persona,
+            extra_instructions=config.extra_instructions,
+        )
+        return settings, prompt
 
     def _history(self, sender_id: str) -> list[tuple[str, str]]:
         session = self._sessions.get_session(sender_id)

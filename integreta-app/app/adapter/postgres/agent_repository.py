@@ -279,6 +279,64 @@ class AgentRepository:
             return None
         return row[0] if isinstance(row[0], dict) else json.loads(row[0])
 
+    def document_ids_for(self, ref: AgentRef) -> list[int]:
+        """Documents this agent may answer from.
+
+        Read on every question, so it is a single indexed lookup on the primary
+        key and nothing more. An empty result means "all of them" - see
+        RagSettings.document_ids for why that is the useful reading."""
+        pool = get_pool()
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT document_id FROM agent_documents "
+                "WHERE tenant_id = %s AND agent_id = %s ORDER BY document_id",
+                (self._tenant_id, ref.agent_id),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def documents_of(self, slug: str) -> list[int]:
+        pool = get_pool()
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT ad.document_id FROM agent_documents ad "
+                "JOIN agents a ON a.id = ad.agent_id AND a.tenant_id = ad.tenant_id "
+                "WHERE ad.tenant_id = %s AND a.slug = %s ORDER BY ad.document_id",
+                (self._tenant_id, slug),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def set_documents(self, slug: str, document_ids: list[int]) -> list[int] | None:
+        """Replace the whole assignment in one transaction.
+
+        Replace rather than add/remove one at a time: the editor sends the full
+        set it is showing, and anything else would let the screen and the
+        database disagree about what was just unticked."""
+        pool = get_pool()
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT id FROM agents WHERE tenant_id = %s AND slug = %s",
+                (self._tenant_id, slug),
+            ).fetchone()
+            if row is None:
+                return None
+            agent_id = row[0]
+            conn.execute(
+                "DELETE FROM agent_documents WHERE tenant_id = %s AND agent_id = %s",
+                (self._tenant_id, agent_id),
+            )
+            if document_ids:
+                with conn.cursor() as cur:
+                    # The composite foreign key refuses a document belonging to
+                    # another tenant, so a wrong id fails here rather than
+                    # quietly producing an agent that searches nothing.
+                    cur.executemany(
+                        "INSERT INTO agent_documents (tenant_id, agent_id, document_id) "
+                        "VALUES (%s, %s, %s)",
+                        [(self._tenant_id, agent_id, d) for d in sorted(set(document_ids))],
+                    )
+        logger.info("Agent documents set | slug=%s | count=%d", slug, len(set(document_ids)))
+        return sorted(set(document_ids))
+
     def other_triggers(self, exclude_slug: str | None = None) -> list[str]:
         """Triggers already claimed by this tenant's other enabled agents.
 

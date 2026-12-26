@@ -16,6 +16,7 @@ import {
   Spinner,
   Textarea,
 } from "@/components/ui";
+import { DocumentScope } from "@/components/DocumentScope";
 import { Conversation } from "@/components/flow/Conversation";
 import { FlowBuilder } from "@/components/flow/FlowBuilder";
 import type { ScriptConfig } from "@/components/flow/types";
@@ -302,18 +303,21 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
       </Card>
 
       {agent.kind === "rag" ? (
-        <Card>
-          <CardTitle hint="Protokol akurasi dan privasi tetap tetapan di backend - yang diatur di sini hanya persona dan instruksi tambahan.">
-            Pengaturan tanya jawab
-          </CardTitle>
-          <Textarea
-            value={ragConfig}
-            onChange={(e) => setRagConfig(e.target.value)}
-            rows={16}
-            spellCheck={false}
-            className="w-full font-mono text-xs"
-          />
-        </Card>
+        <>
+          <DocumentScope slug={agent.slug} />
+          <Card>
+            <CardTitle hint="Protokol akurasi dan privasi tetap tetapan di backend - yang diatur di sini hanya persona dan instruksi tambahan, dan keduanya dibaca model SETELAH protokolnya.">
+              Pengaturan tanya jawab
+            </CardTitle>
+            <Textarea
+              value={ragConfig}
+              onChange={(e) => setRagConfig(e.target.value)}
+              rows={16}
+              spellCheck={false}
+              className="w-full font-mono text-xs"
+            />
+          </Card>
+        </>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -12,6 +12,7 @@ test can be a small object, instead of a running Postgres just to check one
 branch.
 """
 
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 from app.core.domain.agent import AgentRef, RagConfig
@@ -132,8 +133,18 @@ class VectorStore(Protocol):
     def get_document(self, document_id: int) -> dict | None: ...
     def delete_document(self, document_id: int) -> bool: ...
     def search_similar_chunks(
-        self, query_embedding: list[float], top_k: int
-    ) -> list[RetrievedChunk]: ...
+        self,
+        query_embedding: list[float],
+        top_k: int,
+        document_ids: Sequence[int] = (),
+    ) -> list[RetrievedChunk]:
+        """Nearest chunks, optionally confined to certain documents.
+
+        An EMPTY document_ids means every document this tenant has - not none.
+        A newly created agent has nothing assigned yet, and the useful reading
+        of that is "it may answer from anything", not "it may answer from
+        nothing"."""
+        ...
 
 
 class ReportQuery(Protocol):
@@ -170,6 +181,8 @@ class AgentCatalog(Protocol):
     #: finishes on the version they started, whatever has been published since.
     def lesson_at(self, agent_id: int, version: int) -> Lesson | None: ...
     def rag_config_for(self, ref: AgentRef) -> RagConfig | None: ...
+    #: Documents a rag agent may answer from. Empty = all of them.
+    def document_ids_for(self, ref: AgentRef) -> list[int]: ...
 
 
 __all__ = [

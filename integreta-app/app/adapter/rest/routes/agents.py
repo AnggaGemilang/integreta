@@ -15,7 +15,14 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.adapter.rest.deps import tenant_container
-from app.adapter.rest.dto_agent import AgentIn, AgentOut, AgentUpdate, PublishIn, PublishOut
+from app.adapter.rest.dto_agent import (
+    AgentIn,
+    AgentOut,
+    AgentUpdate,
+    DocumentScopeIn,
+    PublishIn,
+    PublishOut,
+)
 from app.core.domain.agent import ScriptConfig
 from app.core.domain.lesson import Lesson
 from app.core.domain.lesson_content import _problems, trigger_problems
@@ -55,6 +62,43 @@ def read_config(slug: str, c: Container = Depends(tenant_container)):
     if config is None:
         raise HTTPException(status_code=404, detail="Agent belum punya versi terbit")
     return config
+
+
+@router.get("/{slug}/documents", response_model=list[int])
+def read_documents(slug: str, c: Container = Depends(tenant_container)):
+    """Which documents this agent answers from. Empty list means all of them."""
+    if c.agents.get_agent(slug) is None:
+        raise HTTPException(status_code=404, detail="Agent tidak ditemukan")
+    return c.agents.documents_of(slug)
+
+
+@router.put("/{slug}/documents", response_model=list[int])
+def set_documents(
+    payload: DocumentScopeIn, slug: str, c: Container = Depends(tenant_container)
+):
+    """Replace the whole assignment.
+
+    An empty list is meaningful and is NOT the same as deleting the setting:
+    both mean "every document", because an agent restricted to nothing would
+    answer "not found in the documents" to every question while looking
+    perfectly healthy."""
+    agent = c.agents.get_agent(slug)
+    if agent is None:
+        raise HTTPException(status_code=404, detail="Agent tidak ditemukan")
+    if agent["kind"] != "rag":
+        raise HTTPException(
+            status_code=422,
+            detail=["Hanya agent tanya jawab yang membaca dokumen."],
+        )
+
+    known = {d["id"] for d in c.vectors.list_documents()}
+    unknown = [d for d in payload.document_ids if d not in known]
+    if unknown:
+        raise HTTPException(
+            status_code=422, detail=[f"Dokumen tidak ditemukan: {unknown}"]
+        )
+
+    return c.agents.set_documents(slug, payload.document_ids)
 
 
 @router.post("", response_model=AgentOut, status_code=201)

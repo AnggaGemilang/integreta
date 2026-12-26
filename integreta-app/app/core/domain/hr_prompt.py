@@ -14,6 +14,13 @@ class PromptOptions:
     italic_char: str = "_"
     max_chars: int = 0
 
+    #: Kalimat pembuka prompt - siapa model ini. Kosong memakai bawaan.
+    persona: str = ""
+    #: Ditambahkan SETELAH semua protokol, tidak pernah menggantikannya.
+    #: Urutan itu yang membuat instruksi admin bisa melengkapi aturan akurasi
+    #: dan privasi, tapi tidak bisa membatalkannya.
+    extra_instructions: str = ""
+
 
 # The rules below are not invented. Every one of them was written after a real
 # hallucination in the previous HR assistant: a figure inferred from a similar
@@ -114,7 +121,8 @@ def build_system_prompt(options: PromptOptions = PromptOptions()) -> str:
     structure_enabled=False turns off the section that governs the shape of an
     answer (order, length, citation), but NOT the accuracy and privacy
     protocols - neither of those is a matter of style."""
-    prompt = _PERAN.format(perusahaan=options.perusahaan)
+    peran = options.persona or _PERAN
+    prompt = peran.format(perusahaan=options.perusahaan)
     prompt += _SUMBER_KEBENARAN
     prompt += _AKURASI
     prompt += _KLARIFIKASI
@@ -123,4 +131,8 @@ def build_system_prompt(options: PromptOptions = PromptOptions()) -> str:
         prompt += _BENTUK
     prompt += _PRIVASI
     prompt += _whatsapp_format_section(options.bold_char, options.italic_char, options.max_chars)
+    # Paling akhir, dan itu disengaja: apa pun yang ditulis admin dibaca model
+    # setelah protokolnya, bukan menggantikannya.
+    if options.extra_instructions.strip():
+        prompt += f"\n\nTAMBAHAN DARI ADMIN\n{options.extra_instructions.strip()}"
     return prompt

@@ -70,3 +70,13 @@ class PublishOut(BaseModel):
     #: People who were mid-flow when this was published. They carry on at the
     #: version they started; this is how many will not see the change.
     in_progress_at_publish: int
+
+
+class DocumentScopeIn(BaseModel):
+    """Which documents a question-and-answer agent may draw on.
+
+    An empty list means every document the tenant has. That is the useful
+    reading of "nothing assigned": a newly created agent should be able to
+    answer before anyone has got round to curating its sources."""
+
+    document_ids: list[int] = Field(default_factory=list)

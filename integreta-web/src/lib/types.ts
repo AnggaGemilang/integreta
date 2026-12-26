@@ -1,10 +1,18 @@
 export type DocumentOut = {
   id: number;
+  /** Backend mengirim null kalau berkasnya diunggah lewat HTTP. */
+  source_path: string | null;
   title: string;
-  source_path: string;
   version: string | null;
   uploaded_at: string;
   chunk_count: number;
+  /**
+   * Agent tanya jawab yang menyebut dokumen ini secara khusus.
+   *
+   * Kosong TIDAK berarti tak terpakai: agent tanpa daftar dokumen membaca
+   * seluruh korpus, jadi dokumen ini tetap bisa terbaca olehnya.
+   */
+  used_by: string[];
 };
 
 export type ChatAskResponse = {

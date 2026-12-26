@@ -226,6 +226,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
         voice=voice,
         rules=rules,
         test_numbers=test_numbers,
+        company_name=tenant.company_name,
     )
 
     return Container(

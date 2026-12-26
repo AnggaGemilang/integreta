@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any, Protocol
 
 from app.core.domain.chat import LlmUsage
+from app.core.domain.hr_prompt import PromptOptions
 from app.core.domain.whatsapp import IncomingMessage
 
 
@@ -91,9 +92,17 @@ class LanguageModel(Protocol):
     """The language model that writes answers and grades free-text replies."""
 
     def generate_answer(
-        self, question: str, context_chunks: list[str], history: list[tuple[str, str]]
+        self,
+        question: str,
+        context_chunks: list[str],
+        history: list[tuple[str, str]],
+        prompt: "PromptOptions | None" = None,
     ) -> tuple[str, LlmUsage]:
-        """Compose an HR answer from the document chunks provided."""
+        """Compose an HR answer from the document chunks provided.
+
+        `prompt` lets one agent speak differently from another. None keeps the
+        options the client was built with, which is what every caller that has
+        no agent in hand should pass."""
         ...
 
     def complete(self, messages: list[dict], max_tokens: int | None = None) -> str | None:

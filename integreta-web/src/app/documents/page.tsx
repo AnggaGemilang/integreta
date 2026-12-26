@@ -109,7 +109,7 @@ export default function DocumentsPage() {
     <>
       <PageHeader
         title="Dokumen"
-        description="Peraturan dan SOP yang dipakai agent tanya jawab untuk menjawab. Tiap berkas dipecah jadi potongan, lalu dicari berdasarkan kemiripan makna."
+        description="Peraturan dan SOP yang dipakai agent tanya jawab untuk menjawab. Tiap berkas dipecah jadi potongan, lalu dicari berdasarkan kemiripan makna. Agent mana yang membaca dokumen mana diatur di halaman agent masing-masing."
       />
 
       <Card>
@@ -155,13 +155,14 @@ export default function DocumentsPage() {
             <Th>Dokumen</Th>
             <Th>Versi</Th>
             <Th>Potongan</Th>
+            <Th>Dipakai agent</Th>
             <Th>Diunggah</Th>
             <Th className="text-right">Aksi</Th>
           </tr>
         </thead>
         <Tbody>
           {(documents === null || documents.length === 0) && (
-            <TableState colSpan={5} loading={documents === null} empty="Belum ada dokumen." />
+            <TableState colSpan={6} loading={documents === null} empty="Belum ada dokumen." />
           )}
           {documents?.map((doc) => (
             <tr key={doc.id} className="transition-colors hover:bg-surface-hover">
@@ -177,6 +178,24 @@ export default function DocumentsPage() {
                   <Badge tone="danger">0 - tidak terbaca</Badge>
                 ) : (
                   <span className="text-fg-muted">{doc.chunk_count}</span>
+                )}
+              </Td>
+              <Td>
+                {doc.used_by.length === 0 ? (
+                  <span
+                    className="text-xs text-fg-subtle"
+                    title="Tidak ada agent yang menyebut dokumen ini secara khusus. Agent tanpa daftar dokumen tetap membacanya."
+                  >
+                    semua agent
+                  </span>
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {doc.used_by.map((name) => (
+                      <Badge key={name} tone="primary">
+                        {name}
+                      </Badge>
+                    ))}
+                  </div>
                 )}
               </Td>
               <Td className="text-fg-muted">{formatDate(doc.uploaded_at)}</Td>

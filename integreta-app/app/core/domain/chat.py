@@ -91,6 +91,10 @@ class DocumentOut(BaseModel):
     version: str | None
     uploaded_at: datetime
     chunk_count: int
+    #: Agent tanya jawab yang memakai dokumen ini. Kosong berarti tidak ada
+    #: yang menyebutnya secara khusus - dan karena agent tanpa daftar dokumen
+    #: membaca semuanya, kosong di sini TIDAK berarti dokumennya tak terpakai.
+    used_by: list[str] = []
 
 
 class ConversationLogOut(BaseModel):

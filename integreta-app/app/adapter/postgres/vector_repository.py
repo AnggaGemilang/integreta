@@ -6,6 +6,8 @@ document_chunks carries its own tenant_id even though it could be reached
 through documents. That is deliberate: see search_similar_chunks.
 """
 
+from collections.abc import Sequence
+
 from pgvector import Vector
 
 from app.core.domain.chat import RetrievedChunk
@@ -51,22 +53,34 @@ class VectorRepository:
                 )
 
     def list_documents(self) -> list[dict]:
+        """Every document, with how many chunks it holds and which agents use it.
+
+        The agent names are gathered in the same query rather than one lookup
+        per row: the documents page needs them for every row, and asking
+        separately would turn one screen into N round trips."""
         pool = get_pool()
         with pool.connection() as conn:
             rows = conn.execute(
                 """
                 SELECT d.id, d.title, d.source_path, d.version, d.uploaded_at,
-                       count(c.id) AS chunk_count
+                       count(DISTINCT c.id) AS chunk_count,
+                       coalesce(
+                           array_agg(DISTINCT a.name) FILTER (WHERE a.name IS NOT NULL),
+                           '{}'
+                       ) AS used_by
                 FROM documents d
                 LEFT JOIN document_chunks c
                        ON c.document_id = d.id AND c.tenant_id = d.tenant_id
+                LEFT JOIN agent_documents ad
+                       ON ad.document_id = d.id AND ad.tenant_id = d.tenant_id
+                LEFT JOIN agents a ON a.id = ad.agent_id
                 WHERE d.tenant_id = %s
                 GROUP BY d.id
                 ORDER BY d.uploaded_at DESC
                 """,
                 (self._tenant_id,),
             ).fetchall()
-            return [dict(zip(_DOCUMENT_COLUMNS, row)) for row in rows]
+            return [dict(zip([*_DOCUMENT_COLUMNS, "used_by"], row)) for row in rows]
 
     def get_document(self, document_id: int) -> dict | None:
         pool = get_pool()
@@ -94,7 +108,24 @@ class VectorRepository:
             )
             return cur.rowcount > 0
 
-    def search_similar_chunks(self, query_embedding: list[float], top_k: int) -> list[RetrievedChunk]:
+    def documents_in_use(self, document_id: int) -> list[str]:
+        """Which agents draw on this document. Used to warn before deleting."""
+        pool = get_pool()
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT a.name FROM agent_documents ad "
+                "JOIN agents a ON a.id = ad.agent_id "
+                "WHERE ad.tenant_id = %s AND ad.document_id = %s ORDER BY a.name",
+                (self._tenant_id, document_id),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def search_similar_chunks(
+        self,
+        query_embedding: list[float],
+        top_k: int,
+        document_ids: Sequence[int] = (),
+    ) -> list[RetrievedChunk]:
         """Cosine similarity search via pgvector. Operator <=> adalah cosine
         DISTANCE, so similarity = 1 - distance.
 
@@ -113,18 +144,29 @@ class VectorRepository:
         index per tenant (WHERE tenant_id = N). At that point this parameter has
         to become an interpolated literal - the planner cannot prove that a bind
         parameter implies the partial index's predicate, and would ignore it."""
+        # An empty list means "every document", so the clause is added only
+        # when there is a real restriction. Writing it as `IN ()` would be a
+        # syntax error, and `IN (NULL)` would silently match nothing - an agent
+        # that answers "not found in the documents" to everything, with no
+        # error anywhere to explain why.
+        scope, params = "", [Vector(query_embedding), self._tenant_id]
+        if document_ids:
+            scope = " AND c.document_id = ANY(%s)"
+            params.append(list(document_ids))
+        params += [Vector(query_embedding), top_k]
+
         pool = get_pool()
         with pool.connection() as conn:
             rows = conn.execute(
-                """
+                f"""
                 SELECT d.title, c.content, 1 - (c.embedding <=> %s) AS similarity
                 FROM document_chunks c
                 JOIN documents d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
-                WHERE c.tenant_id = %s
+                WHERE c.tenant_id = %s{scope}
                 ORDER BY c.embedding <=> %s
                 LIMIT %s
                 """,
-                (Vector(query_embedding), self._tenant_id, Vector(query_embedding), top_k),
+                tuple(params),
             ).fetchall()
             return [
                 RetrievedChunk(document_title=r[0], content=r[1], similarity=float(r[2]))
