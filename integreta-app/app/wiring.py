@@ -1,4 +1,5 @@
-"""Composition root: the only place that knows which adapter is in play.
+"""Composition root: the only place that knows which adapter is in play, and
+the only place that knows which tenant it is assembling for.
 
 This is the counterpart of ``cmd/api/main.go`` in the Go service this layout
 follows. Every "Postgres or in-memory", "Green API or Meta", "Cloudflare or
@@ -10,6 +11,17 @@ This is also the only file outside ``app/infra/`` that reads ``Settings``.
 Values from .env are turned into domain objects (FormatRules, RagSettings and
 so on) and injected downwards, so the domain and the use cases stay testable
 with no .env file at all.
+
+**Tenancy lives here and nowhere else.** The repositories are classes carrying
+the tenant they belong to, so every port keeps the signature it always had and
+no use case - and none of the 549 tests around them - has to learn that tenants
+exist. ``container(tenant_id)`` assembles one tenant's world; a route or a
+worker job that has resolved a tenant asks for its container and everything
+below is already bound correctly.
+
+What this does NOT buy, and must not be mistaken for: it does not guarantee
+that each repository query actually uses its tenant. That guarantee comes from
+tests/test_tenant_isolation.py, which reads the SQL.
 """
 
 import logging
@@ -19,19 +31,21 @@ from functools import lru_cache
 from app.adapter.content import lesson_catalog
 from app.adapter.file.document_reader import LocalDocumentReader
 from app.adapter.http.media_fetcher import HttpMediaFetcher, MediaRules
-from app.adapter.llm import openrouter_client, voyage_client
-from app.adapter.postgres import (
-    employee_repository,
-    export_repository,
-    hr_session_repository,
-    lesson_repository,
-    log_repository,
-    vector_repository,
-)
-from app.adapter.redis import session_repository
+from app.adapter.llm import voyage_client
+from app.adapter.llm.openrouter_client import LlmConfig, OpenRouterClient
+from app.adapter.postgres import tenant_repository
+from app.adapter.postgres.employee_repository import EmployeeRepository
+from app.adapter.postgres.export_repository import ExportRepository
+from app.adapter.postgres.hr_session_repository import HrSessionRepository
+from app.adapter.postgres.lesson_repository import LessonRepository
+from app.adapter.postgres.log_repository import LogRepository
+from app.adapter.postgres.tenant_repository import TenantRecord
+from app.adapter.postgres.vector_repository import VectorRepository
+from app.adapter.redis.session_repository import SessionRepository
 from app.adapter.report import get_exporter
 from app.adapter.stt import get_provider as get_stt_provider
-from app.adapter.whatsapp import get_provider as get_whatsapp_provider
+from app.adapter.whatsapp import WhatsAppConfig, build_provider
+from app.core.domain.hr_prompt import PromptOptions
 from app.core.domain.outgoing_text import FormatRules
 from app.core.port import (
     ConversationLog,
@@ -54,15 +68,22 @@ from app.infra.config import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 
+class UnknownTenant(LookupError):
+    """No tenant with that id. Raised rather than returning a default, because
+    a default here would quietly serve one client's data to another."""
+
+
 @dataclass(frozen=True)
 class Container:
-    """Everything assembled, ready for the inbound adapters.
+    """Everything assembled for ONE tenant, ready for the inbound adapters.
 
     The repositories are carried along because some admin routes really do only
     read or write one table - wrapping those in a use case of their own would
     add a layer without adding meaning. What must NOT happen is a route
     importing an adapter directly; going through here keeps the choice of
-    storage in one place."""
+    storage, and the choice of tenant, in one place."""
+
+    tenant: TenantRecord
 
     chat: ChatUseCase
     lesson: LessonUseCase
@@ -80,33 +101,83 @@ class Container:
     hr_log: HrSessionLog
 
 
-def format_rules(settings: Settings) -> FormatRules:
+def format_rules(tenant: TenantRecord) -> FormatRules:
     return FormatRules(
-        normalization_enabled=settings.response_wa_normalization_enabled,
-        closing_enabled=settings.response_closing_enabled,
-        bold_char=settings.response_bold_char,
-        max_chars=settings.response_max_chars,
+        normalization_enabled=tenant.response_wa_normalization_enabled,
+        closing_enabled=tenant.response_closing_enabled,
+        bold_char=tenant.response_bold_char,
+        max_chars=tenant.response_max_chars,
     )
 
 
-def build(settings: Settings | None = None) -> Container:
-    """Assemble the whole application from configuration.
+def whatsapp_config(tenant: TenantRecord, settings: Settings) -> WhatsAppConfig:
+    """The gateway credentials belong to the tenant; the Meta API version is a
+    property of the API itself and stays global."""
+    return WhatsAppConfig(
+        provider=tenant.whatsapp_provider,
+        green_api_url=tenant.green_api_url,
+        green_api_id_instance=tenant.green_api_id_instance,
+        green_api_token=tenant.green_api_token,
+        green_api_webhook_token=tenant.green_api_webhook_token,
+        whatsapp_api_version=settings.whatsapp_api_version,
+        whatsapp_phone_number_id=tenant.whatsapp_phone_number_id,
+        whatsapp_access_token=tenant.whatsapp_access_token,
+        whatsapp_app_secret=tenant.whatsapp_app_secret,
+    )
+
+
+def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
+    """Assemble one tenant's world from its row plus the global settings.
 
     Kept separate from the cached accessor below so a test can assemble a
     different variant without disturbing the one this process is using."""
     settings = settings or get_settings()
-    rules = format_rules(settings)
-    test_numbers = settings.test_numbers
+    rules = format_rules(tenant)
+    test_numbers = tenant.test_numbers
 
-    use_timezone(settings.report_timezone)
+    # Report formatting is process-wide state, so with several tenants the last
+    # one assembled wins. Harmless while every client runs on Asia/Jakarta, and
+    # the day one does not, this is the line that has to change.
+    use_timezone(tenant.report_timezone)
+
+    llm = OpenRouterClient(
+        config=LlmConfig(
+            api_key=settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url,
+            model=settings.openrouter_model,
+            max_tokens=settings.llm_max_tokens,
+            reasoning_max_tokens=settings.llm_reasoning_max_tokens,
+            timeout_seconds=settings.llm_timeout_seconds,
+            total_budget_seconds=settings.llm_total_budget_seconds,
+        ),
+        prompt_options=PromptOptions(
+            perusahaan=tenant.company_name,
+            structure_enabled=tenant.response_structure_enabled,
+            bold_char=tenant.response_bold_char,
+            italic_char=tenant.response_italic_char,
+            max_chars=tenant.response_max_chars,
+        ),
+    )
+
+    employees = EmployeeRepository(tenant.id)
+    attempts = LessonRepository(tenant.id)
+    hr_log = HrSessionRepository(tenant.id)
+    conversations = LogRepository(tenant.id)
+    vectors = VectorRepository(tenant.id)
+    exports = ExportRepository(tenant.id)
+    sessions = SessionRepository(
+        tenant.id,
+        session_ttl_seconds=tenant.session_ttl_seconds,
+        max_history_turns=tenant.max_history_turns,
+    )
 
     rag = RagUseCase(
-        vectors=vector_repository,
+        vectors=vectors,
         embeddings=voyage_client,
-        llm=openrouter_client,
+        llm=llm,
         settings=RagSettings(
-            top_k=settings.retrieval_top_k,
-            relevance_threshold=settings.relevance_threshold,
+            top_k=tenant.retrieval_top_k,
+            relevance_threshold=tenant.relevance_threshold,
         ),
     )
 
@@ -126,11 +197,11 @@ def build(settings: Settings | None = None) -> Container:
     )
 
     lesson = LessonUseCase(
-        attempts=lesson_repository,
-        employees=employee_repository,
+        attempts=attempts,
+        employees=employees,
         catalog=lesson_catalog,
         grader=LessonGrader(
-            llm=openrouter_client,
+            llm=llm,
             rules=rules,
             reasoning_budget=settings.llm_reasoning_max_tokens,
         ),
@@ -139,10 +210,10 @@ def build(settings: Settings | None = None) -> Container:
     )
 
     chat = ChatUseCase(
-        sessions=session_repository,
-        employees=employee_repository,
-        hr_log=hr_session_repository,
-        conversations=log_repository,
+        sessions=sessions,
+        employees=employees,
+        hr_log=hr_log,
+        conversations=conversations,
         lesson=lesson,
         rag=rag,
         voice=voice,
@@ -151,6 +222,7 @@ def build(settings: Settings | None = None) -> Container:
     )
 
     return Container(
+        tenant=tenant,
         chat=chat,
         lesson=lesson,
         rag=rag,
@@ -158,30 +230,49 @@ def build(settings: Settings | None = None) -> Container:
         ingestion=IngestionUseCase(
             reader=LocalDocumentReader(),
             embeddings=voyage_client,
-            vectors=vector_repository,
+            vectors=vectors,
             chunks=ChunkSettings(
                 size_chars=settings.chunk_size_chars,
                 overlap_chars=settings.chunk_overlap_chars,
             ),
         ),
         reports=ReportExportUseCase(
-            queries=export_repository,
+            queries=exports,
             exporter=get_exporter(),
-            hr_log=hr_session_repository,
+            hr_log=hr_log,
             max_rows=settings.report_max_rows,
-            session_ttl_seconds=settings.session_ttl_seconds,
+            session_ttl_seconds=tenant.session_ttl_seconds,
         ),
-        whatsapp=get_whatsapp_provider(),
-        employees=employee_repository,
-        sessions=session_repository,
-        conversations=log_repository,
-        vectors=vector_repository,
-        attempts=lesson_repository,
-        hr_log=hr_session_repository,
+        whatsapp=build_provider(whatsapp_config(tenant, settings)),
+        employees=employees,
+        sessions=sessions,
+        conversations=conversations,
+        vectors=vectors,
+        attempts=attempts,
+        hr_log=hr_log,
     )
 
 
-@lru_cache
-def container() -> Container:
-    """The assembly this process uses. Built once, then reused."""
-    return build()
+@lru_cache(maxsize=32)
+def container(tenant_id: int) -> Container:
+    """The assembly this process uses for one tenant. Built once, then reused.
+
+    There is deliberately no zero-argument form. A caller that has not resolved
+    a tenant has nothing sensible to be given, and a default would be a quiet
+    way to read or write the wrong client's data.
+
+    The tenant row is read once per cache entry, so editing a tenant's settings
+    does not reach a running process until reset_containers() is called or the
+    process restarts - and that is every API and worker container."""
+    tenant = tenant_repository.get_by_id(tenant_id)
+    if tenant is None:
+        raise UnknownTenant(f"No tenant with id {tenant_id}")
+    logger.info("Container built | tenant=%s (%s)", tenant.slug, tenant.id)
+    return build(tenant)
+
+
+def reset_containers() -> None:
+    """Drop every assembled container so the next message rebuilds from the
+    current tenant rows. Call after editing a tenant."""
+    container.cache_clear()
+    logger.info("Containers cleared")

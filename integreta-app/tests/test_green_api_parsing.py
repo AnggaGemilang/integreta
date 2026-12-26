@@ -8,10 +8,20 @@ instance.
 import pytest
 
 from app.adapter.whatsapp.green_api import (
+    GreenApiProvider,
     chat_id_from_phone,
     parse_incoming,
     phone_from_chat_id,
 )
+
+
+def _provider(webhook_token: str = "") -> GreenApiProvider:
+    return GreenApiProvider(
+        url="https://contoh.test",
+        id_instance="1",
+        token="t",
+        webhook_token=webhook_token,
+    )
 
 
 def notification(message_data, chat_id="6281234567890@c.us", id_message="ABC123"):
@@ -128,29 +138,23 @@ class TestReceiveNotification:
     def test_an_empty_body_becomes_none(self, body, monkeypatch):
         from app.adapter.whatsapp import green_api
 
-        monkeypatch.setattr(green_api, "_endpoint", lambda m: "https://contoh.test/x")
-        monkeypatch.setattr(
-            green_api.httpx, "get",
-            lambda *a, **k: _Resp(body),
-        )
-        assert green_api.receive_notification() is None
+        monkeypatch.setattr(green_api.httpx, "get", lambda *a, **k: _Resp(body))
+        assert _provider().receive_notification() is None
 
     def test_null_json_becomes_none(self, monkeypatch):
         from app.adapter.whatsapp import green_api
 
-        monkeypatch.setattr(green_api, "_endpoint", lambda m: "https://contoh.test/x")
         monkeypatch.setattr(green_api.httpx, "get", lambda *a, **k: _Resp("null"))
-        assert green_api.receive_notification() is None
+        assert _provider().receive_notification() is None
 
     def test_the_notification_is_returned_as_is(self, monkeypatch):
         from app.adapter.whatsapp import green_api
 
-        monkeypatch.setattr(green_api, "_endpoint", lambda m: "https://contoh.test/x")
         monkeypatch.setattr(
             green_api.httpx, "get",
             lambda *a, **k: _Resp('{"receiptId": 7, "body": {"typeWebhook": "incomingMessageReceived"}}'),
         )
-        assert green_api.receive_notification()["receiptId"] == 7
+        assert _provider().receive_notification()["receiptId"] == 7
 
 
 class _Resp:
@@ -167,36 +171,37 @@ class _Resp:
 
 
 class TestWebhookVerification:
-    """Green API mengirim token apa adanya di header Authorization."""
+    """Green API mengirim token apa adanya di header Authorization.
 
-    def _patch(self, monkeypatch, token):
-        from types import SimpleNamespace
+    Tokennya sekarang argumen konstruktor, bukan nilai .env yang di-patch:
+    tiap tenant punya instance Green API sendiri, jadi tokennya milik baris
+    tenant, bukan milik proses."""
 
-        from app.adapter.whatsapp import green_api
-
-        monkeypatch.setattr(
-            green_api, "get_settings",
-            lambda: SimpleNamespace(green_api_webhook_token=token),
-        )
-        return green_api
-
-    def test_a_matching_token_is_accepted(self, monkeypatch):
-        g = self._patch(monkeypatch, "rahasia")
+    def test_a_matching_token_is_accepted(self):
+        g = _provider(webhook_token="rahasia")
         assert g.verify_webhook({"authorization": "Bearer rahasia"}, b"") is True
 
-    def test_without_the_bearer_prefix_is_also_accepted(self, monkeypatch):
-        g = self._patch(monkeypatch, "rahasia")
+    def test_without_the_bearer_prefix_is_also_accepted(self):
+        g = _provider(webhook_token="rahasia")
         assert g.verify_webhook({"authorization": "rahasia"}, b"") is True
 
-    def test_a_wrong_token_is_refused(self, monkeypatch):
-        g = self._patch(monkeypatch, "rahasia")
+    def test_a_wrong_token_is_refused(self):
+        g = _provider(webhook_token="rahasia")
         assert g.verify_webhook({"authorization": "Bearer salah"}, b"") is False
 
-    def test_a_missing_header_is_refused(self, monkeypatch):
-        g = self._patch(monkeypatch, "rahasia")
+    def test_a_missing_header_is_refused(self):
+        g = _provider(webhook_token="rahasia")
         assert g.verify_webhook({}, b"") is False
 
-    def test_an_empty_token_skips_verification(self, monkeypatch):
+    def test_an_empty_token_skips_verification(self):
         # Hanya untuk development lokal - recorded sebagai peringatan.
-        g = self._patch(monkeypatch, "")
+        g = _provider(webhook_token="")
         assert g.verify_webhook({}, b"") is True
+
+    def test_one_tenants_token_does_not_open_anothers_webhook(self):
+        # Dua instance berdampingan di satu proses: inilah yang membuat satu
+        # worker boleh melayani semua tenant.
+        a = _provider(webhook_token="punya-a")
+        b = _provider(webhook_token="punya-b")
+        assert a.verify_webhook({"authorization": "punya-a"}, b"") is True
+        assert b.verify_webhook({"authorization": "punya-a"}, b"") is False

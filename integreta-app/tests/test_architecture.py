@@ -96,12 +96,43 @@ class TestCompositionRoot:
     """Only one file decides which adapter is in play. Spread that decision
     around and swapping a provider stops being a one-line change."""
 
-    ALLOWED = {"app/wiring.py"}
+    #: Files that may read Settings, each for a stated reason. Everything under
+    #: /adapter/ used to be exempt wholesale, which is exactly how a per-tenant
+    #: value ends up being read from a process-wide global: the storage was
+    #: already partitioned per tenant while every outgoing message still went
+    #: through the first tenant's WhatsApp instance, and every system prompt
+    #: still named the first tenant's company. Nothing failed - it just
+    #: delivered one client's answer to another client's number.
+    #:
+    #: The test for whether a new entry belongs here: is the value the same for
+    #: EVERY tenant? If a client could ever want it different, it belongs in
+    #: the tenants table and must be passed in.
+    ALLOWED = {
+        # The composition root - this is its job.
+        "app/wiring.py",
+        # The embedding model and its key have to stay global: every tenant's
+        # vectors share one VECTOR(1024) column and one index, so two models
+        # would put incomparable numbers side by side.
+        "app/adapter/llm/voyage_client.py",
+        # Speech-to-text runs on one account for the whole deployment.
+        "app/adapter/stt/__init__.py",
+        "app/adapter/stt/cloudflare.py",
+        "app/adapter/stt/openrouter.py",
+        # Export destination and row cap are deployment-level; the per-tenant
+        # part (which file) arrives through set_output().
+        "app/adapter/report/__init__.py",
+        "app/adapter/report/xlsx.py",
+        # The worker reads only the log level and the Redis URL at startup.
+        "app/adapter/worker/worker.py",
+    }
 
     @pytest.mark.parametrize("path", modules("core", "adapter"), ids=label)
-    def test_only_wiring_and_adapters_read_settings(self, path):
-        if label(path) in self.ALLOWED or "/adapter/" in label(path):
+    def test_only_named_files_read_settings(self, path):
+        if label(path) in self.ALLOWED:
             return
         assert not reads_settings(path), (
-            f"{label(path)} reads configuration; let the composition root pass it in"
+            f"{label(path)} reads configuration directly. If the value is the "
+            f"same for every tenant, add the file to ALLOWED with the reason; "
+            f"if a client could ever want it different, it belongs in the "
+            f"tenants table and the composition root should pass it in."
         )

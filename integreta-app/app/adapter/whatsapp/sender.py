@@ -1,11 +1,21 @@
+"""Sending a turn of replies through a tenant's gateway.
+
+Every function here takes the provider as an argument rather than looking one
+up. While it looked one up, the lookup was a process-wide cache built from
+.env: storage was already partitioned per tenant, but the replies themselves
+all went out through the first tenant's WhatsApp instance. Passing it in makes
+"which gateway" a decision of the caller, and the caller got it from the
+container built for that conversation's tenant.
+"""
+
 import logging
 from collections.abc import Sequence
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from app.adapter.whatsapp import get_provider
 from app.core.domain.lesson import OutgoingMessage, TextMessage
 from app.core.domain.whatsapp import IncomingMessage
+from app.core.port import WhatsAppProvider
 
 # Used when a material URL does not end in anything resembling a file name.
 # Green API requires fileName, and the recipient's app uses its extension to
@@ -15,13 +25,14 @@ _FALLBACK_FILENAME = {"image": "gambar.jpg", "video": "video.mp4"}
 logger = logging.getLogger(__name__)
 
 
-def extract_incoming_messages(payload: dict[str, Any]) -> list[IncomingMessage]:
-    """Parse an incoming payload through whichever gateway is active (see
-    WHATSAPP_PROVIDER).
+def extract_incoming_messages(
+    provider: WhatsAppProvider, payload: dict[str, Any]
+) -> list[IncomingMessage]:
+    """Parse an incoming payload through this tenant's gateway.
 
     Payloads that are not incoming messages - delivery receipts, read receipts -
     produce an empty list rather than an error."""
-    messages = get_provider().parse_incoming(payload)
+    messages = provider.parse_incoming(payload)
 
     if messages:
         logger.info(
@@ -34,8 +45,8 @@ def extract_incoming_messages(payload: dict[str, Any]) -> list[IncomingMessage]:
     return messages
 
 
-def reply(sender_id: str, text: str) -> None:
-    get_provider().send_text(to=sender_id, body=text)
+def reply(provider: WhatsAppProvider, sender_id: str, text: str) -> None:
+    provider.send_text(to=sender_id, body=text)
 
 
 def _filename_from_url(url: str, media_type: str) -> str:
@@ -51,7 +62,9 @@ def _filename_from_url(url: str, media_type: str) -> str:
     return name
 
 
-def reply_messages(sender_id: str, messages: Sequence[OutgoingMessage]) -> None:
+def reply_messages(
+    provider: WhatsAppProvider, sender_id: str, messages: Sequence[OutgoingMessage]
+) -> None:
     """Send one turn of replies, which may consist of several messages.
 
     A lesson turn really does send the image and then its question as two
@@ -61,7 +74,6 @@ def reply_messages(sender_id: str, messages: Sequence[OutgoingMessage]) -> None:
     One failure does NOT stop the rest: media that cannot be sent (a dead URL,
     a file too large) must not take the question down with it, or the
     participant waits for a message that never arrives."""
-    provider = get_provider()
     for message in messages:
         try:
             if isinstance(message, TextMessage):

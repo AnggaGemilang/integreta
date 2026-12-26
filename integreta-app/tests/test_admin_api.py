@@ -10,10 +10,13 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app.infra.config import get_settings
+from app.adapter.rest.deps import tenant_container
 from app.main import app
 
-ADMIN = {"X-Admin-Key": get_settings().admin_api_key}
+# Nilainya tidak diperiksa di test yang memasang container palsu - di situ
+# dependency-nya di-override sebelum kunci sempat dilihat. Yang memeriksanya
+# sungguhan cuma TestAuth, dan itu justru dengan TIDAK mengirim kunci.
+ADMIN = {"X-Admin-Key": "kunci-uji"}
 
 
 @pytest.fixture
@@ -22,16 +25,18 @@ def client():
 
 
 @pytest.fixture
-def install_container(monkeypatch):
-    """Ganti rakitan yang used satu route dengan port palsu.
+def install_container():
+    """Ganti rakitan satu tenant dengan port palsu.
 
-    Route memanggil container(), bukan meng-import repository langsung - jadi
-    satu titik ini cukup untuk memutus seluruh sambungan ke Postgres dan
-    Redis."""
-    def install(route, **bagian):
-        monkeypatch.setattr(route, "container", lambda: SimpleNamespace(**bagian))
+    Lewat dependency_overrides, bukan monkeypatch per modul route: sejak
+    multi-tenant setiap route menerima container-nya lewat Depends, jadi satu
+    override berlaku untuk semuanya sekaligus - dan sekalian melewati
+    resolve_tenant, yang kalau tidak akan mencari tenant di Postgres."""
+    def install(**bagian):
+        app.dependency_overrides[tenant_container] = lambda: SimpleNamespace(**bagian)
 
-    return install
+    yield install
+    app.dependency_overrides.clear()
 
 
 class TestAuth:
@@ -47,9 +52,7 @@ class TestAuth:
 
 class TestRegisteredNumbers:
     def test_the_listing_carries_the_employee_columns(self, client, install_container):
-        from app.adapter.rest.routes import registered_numbers as route
-
-        install_container(route, employees=SimpleNamespace(
+        install_container(employees=SimpleNamespace(
             list_registered_numbers=lambda include_inactive: [{
                 "phone_number": "6281234567890", "name": "Budi", "employee_id": "E-1",
                 "department": "HR", "cohort": "2026-A", "area": "Bandung",
@@ -61,8 +64,6 @@ class TestRegisteredNumbers:
         assert data[0]["is_active"] is True
 
     def test_patch_sends_only_the_fields_given(self, client, install_container):
-        from app.adapter.rest.routes import registered_numbers as route
-
         captured = {}
 
         def fake_update(phone, changes):
@@ -73,40 +74,38 @@ class TestRegisteredNumbers:
                 "is_active": True, "created_at": "2026-12-25T00:00:00Z",
             }
 
-        install_container(route, employees=SimpleNamespace(update_number=fake_update))
+        install_container(employees=SimpleNamespace(update_number=fake_update))
         r = client.patch("/registered-numbers/6281234567890", json={"department": "IT"}, headers=ADMIN)
         assert r.status_code == 200
         # Fields that were not sent must not be set to None.
         assert captured["changes"] == {"department": "IT"}
 
     def test_patching_an_unknown_number_is_404(self, client, install_container):
-        from app.adapter.rest.routes import registered_numbers as route
-
-        install_container(route, employees=SimpleNamespace(update_number=lambda p, c: None))
+        install_container(employees=SimpleNamespace(update_number=lambda p, c: None))
         r = client.patch("/registered-numbers/628999", json={"name": "x"}, headers=ADMIN)
         assert r.status_code == 404
 
 
 class TestConversationLog:
     def test_wrapped_with_a_total(self, client, install_container):
-        from app.adapter.rest.routes import conversations as route
-
-        install_container(route, conversations=SimpleNamespace(
+        install_container(conversations=SimpleNamespace(
             list_conversation_logs=lambda **k: [],
             count_conversation_logs=lambda **k: 137,
         ))
         data = client.get("/conversations?limit=50&offset=100", headers=ADMIN).json()
         assert data == {"items": [], "total": 137, "limit": 50, "offset": 100}
 
-    def test_the_limit_is_capped_at_200(self, client):
+    def test_the_limit_is_capped_at_200(self, client, install_container):
+        # Container palsu tetap dipasang walau 422 terjadi sebelum route-nya
+        # jalan: tanpa itu resolve_tenant akan mencari kunci ini di Postgres,
+        # yang tidak ada di test mana pun.
+        install_container()
         assert client.get("/conversations?limit=500", headers=ADMIN).status_code == 422
 
 
 class TestSessions:
     def test_listing_active_sessions(self, client, install_container):
-        from app.adapter.rest.routes import sessions as route
-
-        install_container(route, sessions=SimpleNamespace(list_sessions=lambda: [
+        install_container(sessions=SimpleNamespace(list_sessions=lambda: [
             {"sender_id": "6281234567890", "turn_count": 4, "ttl_seconds": 1500},
         ]))
         data = client.get("/sessions", headers=ADMIN).json()

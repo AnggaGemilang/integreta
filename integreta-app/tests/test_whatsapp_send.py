@@ -29,10 +29,11 @@ class FakeProvider:
 
 
 @pytest.fixture
-def provider(monkeypatch):
-    palsu = FakeProvider()
-    monkeypatch.setattr(whatsapp_service, "get_provider", lambda: palsu)
-    return palsu
+def provider():
+    # Handed to reply_messages rather than patched in. Since tenancy, "which
+    # gateway" is the caller's decision - the sender looks nothing up, so there
+    # is nothing left to patch.
+    return FakeProvider()
 
 
 class TestFilename:
@@ -55,6 +56,7 @@ class TestFilename:
 class TestSendingSeveralMessages:
     def test_the_order_is_preserved(self, provider):
         whatsapp_service.reply_messages(
+            provider,
             "628111",
             [
                 MediaMessage(type="image", url="https://x.test/quiz.png", caption="Soal 1"),
@@ -65,12 +67,12 @@ class TestSendingSeveralMessages:
         assert provider.terkirim[0][3] == "quiz.png"
         assert provider.terkirim[0][4] == "Soal 1"
 
-    def test_failed_media_does_not_swallow_the_question(self, monkeypatch):
+    def test_failed_media_does_not_swallow_the_question(self):
         # Kalau satu kegagalan menghentikan sisanya, peserta menunggu
         # a question that would never arrive.
         palsu = FakeProvider(gagal_media=True)
-        monkeypatch.setattr(whatsapp_service, "get_provider", lambda: palsu)
         whatsapp_service.reply_messages(
+            palsu,
             "628111",
             [
                 MediaMessage(type="image", url="https://x.test/mati.png"),

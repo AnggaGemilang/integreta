@@ -25,11 +25,23 @@ from app.adapter.report import ReportError, xlsx  # noqa: E402
 from app.core.usecase.report_export import TABS  # noqa: E402
 from app.infra.config import get_settings  # noqa: E402
 from app.infra.logging_config import setup_logging  # noqa: E402
+from app.adapter.postgres import tenant_repository  # noqa: E402
 from app.wiring import container  # noqa: E402
 
 logger = logging.getLogger("export_report")
 
 _PREVIEW_WIDTH = 28
+
+
+def _default_out(settings, slug: str) -> str:
+    """One file per tenant, derived from REPORT_EXCEL_PATH.
+
+    The slug goes in the file name rather than being left out for the first
+    tenant: each export replaces its sheets whole, so two tenants sharing one
+    path would take turns overwriting each other's report and the file would
+    always hold whoever ran last."""
+    base = Path(settings.report_excel_path)
+    return str(base.with_name(f"{base.stem}-{slug}{base.suffix}"))
 
 
 def _preview(reports, tab_names: list[str], cap: int) -> None:
@@ -54,17 +66,23 @@ def main(argv: list[str] | None = None) -> int:
                         help="Row cap per sheet (default REPORT_MAX_ROWS)")
     parser.add_argument("--out", default=None,
                         help="Target .xlsx file (default REPORT_EXCEL_PATH)")
+    parser.add_argument("--tenant", default="default", help="slug tenant (default: 'default')")
     args = parser.parse_args(argv)
 
     settings = get_settings()
     setup_logging(settings.log_level)
+
+    tenant = tenant_repository.get_by_slug(args.tenant)
+    if tenant is None:
+        print(f"Tenant '{args.tenant}' tidak ada.", file=sys.stderr)
+        return 1
     selected = args.tab or list(TABS)
     cap = args.limit or settings.report_max_rows
     # Set before the container is built: the exporter reads the path when it is
     # assembled.
-    xlsx.set_output(args.out)
+    xlsx.set_output(args.out or _default_out(settings, tenant.slug))
 
-    reports = container().reports
+    reports = container(tenant.id).reports
 
     if args.dry_run:
         _preview(reports, selected, cap)

@@ -119,8 +119,15 @@ class TestLlmTokenBudget:
     percobaan berturut-turut, semuanya mengembalikan content empty.
     Batas reasoning menyisakan jatah untuk answer."""
 
-    def test_the_reasoning_cap_is_sent_to_the_api(self, monkeypatch):
-        from app.adapter.llm import openrouter_client as llm_client
+    @staticmethod
+    def _captured_call(monkeypatch, max_tokens, reasoning_max_tokens):
+        """Call the API through a client stubbed to record its arguments.
+
+        The budgets arrive in LlmConfig now rather than being read from .env
+        mid-call, so the numbers under test are stated here instead of patched
+        into a settings object."""
+        from app.adapter.llm.openrouter_client import LlmConfig, OpenRouterClient
+        from app.core.domain.hr_prompt import PromptOptions
 
         captured = {}
 
@@ -132,34 +139,26 @@ class TestLlmTokenBudget:
         class FakeClient:
             chat = SimpleNamespace(completions=FakeCompletions())
 
+        client = OpenRouterClient(
+            config=LlmConfig(
+                model="model-uji",
+                max_tokens=max_tokens,
+                reasoning_max_tokens=reasoning_max_tokens,
+            ),
+            prompt_options=PromptOptions(perusahaan="Uji"),
+        )
         monkeypatch.setattr(
-            llm_client, "get_settings",
-            lambda: SimpleNamespace(llm_max_tokens=6000, llm_reasoning_max_tokens=1500),
+            type(client), "_client", property(lambda self: FakeClient())
         )
         with pytest.raises(RuntimeError):
-            llm_client._call_llm(FakeClient(), "model-uji", [])
+            client._call_llm([])
+        return captured
 
+    def test_the_reasoning_cap_is_sent_to_the_api(self, monkeypatch):
+        captured = self._captured_call(monkeypatch, 6000, 1500)
         assert captured["max_tokens"] == 6000
         assert captured["extra_body"] == {"reasoning": {"max_tokens": 1500}}
 
     def test_a_zero_reasoning_cap_is_not_sent(self, monkeypatch):
-        from app.adapter.llm import openrouter_client as llm_client
-
-        captured = {}
-
-        class FakeCompletions:
-            def create(self, **kwargs):
-                captured.update(kwargs)
-                raise RuntimeError("stop")
-
-        class FakeClient:
-            chat = SimpleNamespace(completions=FakeCompletions())
-
-        monkeypatch.setattr(
-            llm_client, "get_settings",
-            lambda: SimpleNamespace(llm_max_tokens=3000, llm_reasoning_max_tokens=0),
-        )
-        with pytest.raises(RuntimeError):
-            llm_client._call_llm(FakeClient(), "model-uji", [])
-
+        captured = self._captured_call(monkeypatch, 3000, 0)
         assert captured["extra_body"] == {}
