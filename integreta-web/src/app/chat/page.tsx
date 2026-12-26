@@ -40,8 +40,8 @@ export default function ChatTestPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Uji Chat</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">Uji Chat</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
           Coba tanya-jawab tanpa lewat WhatsApp. Melewati gate yang sama: pesan
           pertama pada sebuah session_id selalu dibalas sapaan, bukan jawaban.
         </p>
@@ -49,22 +49,22 @@ export default function ChatTestPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm"
       >
         <div className="flex flex-col gap-1">
-          <label htmlFor="sessionId" className="text-xs font-medium text-slate-600">
+          <label htmlFor="sessionId" className="text-xs font-medium text-fg-muted">
             Session ID (nomor WhatsApp, format internasional)
           </label>
           <input
             id="sessionId"
             value={sessionId}
             onChange={(e) => setSessionId(e.target.value)}
-            className="w-64 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="w-64 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             placeholder="628123456789"
           />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="question" className="text-xs font-medium text-slate-600">
+          <label htmlFor="question" className="text-xs font-medium text-fg-muted">
             Pertanyaan
           </label>
           <textarea
@@ -72,66 +72,66 @@ export default function ChatTestPage() {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             rows={3}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             placeholder="Berapa jatah cuti tahunan?"
           />
         </div>
         <button
           type="submit"
           disabled={loading || !sessionId || !question}
-          className="w-fit rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+          className="w-fit rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-50"
         >
           {loading ? "Mengirim..." : "Kirim"}
         </button>
       </form>
 
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{error}</p>
       )}
 
       {result && (
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <span className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
               Status
             </span>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+            <span className="rounded bg-bg-subtle px-2 py-0.5 text-xs font-medium text-fg">
               {STATUS_LABEL[result.status]}
             </span>
           </div>
 
           <div>
-            <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <span className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
               Balasan
             </span>
-            <p className="whitespace-pre-wrap text-sm text-slate-900">{result.reply}</p>
+            <p className="whitespace-pre-wrap text-sm text-fg">{result.reply}</p>
           </div>
 
           {typeof result.top_similarity === "number" && (
             <div>
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
                 Top similarity
               </span>
-              <p className="text-sm text-slate-700">{result.top_similarity.toFixed(3)}</p>
+              <p className="text-sm text-fg">{result.top_similarity.toFixed(3)}</p>
             </div>
           )}
 
           {result.escalated && (
-            <p className="rounded bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+            <p className="rounded bg-warning-subtle px-3 py-2 text-xs font-medium text-warning-fg">
               Pertanyaan ini di-escalate - tidak terjawab oleh dokumen yang ada.
             </p>
           )}
 
           {result.matched_chunks && result.matched_chunks.length > 0 && (
             <div>
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
                 Chunk yang diambil
               </span>
               <ul className="mt-1 flex flex-col gap-2">
                 {result.matched_chunks.map((chunk, i) => (
                   <li
                     key={i}
-                    className="whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs text-slate-600"
+                    className="whitespace-pre-wrap rounded bg-bg-subtle p-2 text-xs text-fg-muted"
                   >
                     {chunk}
                   </li>

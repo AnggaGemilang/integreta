@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/Sidebar";
 import { BackendStatus } from "@/components/BackendStatus";
+import { THEME_BOOTSTRAP, ThemeToggle } from "@/components/ThemeToggle";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,16 +24,29 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // suppressHydrationWarning khusus untuk <html>: skrip di bawah menambah
+      // class `dark` sebelum React jalan, jadi markup server dan klien memang
+      // berbeda di sini - dan itu disengaja.
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-full bg-slate-50 text-slate-900">
+      <head>
+        {/* Berjalan sebelum paint pertama. Tanpa ini, pengguna mode gelap
+            melihat kilatan putih di tiap muat halaman, karena tema tersimpan
+            baru terbaca setelah React hidrasi. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+      </head>
+      <body className="min-h-full bg-bg text-fg">
         <div className="flex h-screen">
           <Sidebar />
           <div className="flex flex-1 flex-col overflow-hidden">
-            <header className="flex items-center justify-end border-b border-slate-200 bg-white px-6 py-3">
+            <header className="flex items-center justify-end gap-3 border-b border-border bg-surface px-6 py-3">
               <BackendStatus />
+              <ThemeToggle />
             </header>
-            <main className="flex-1 overflow-y-auto p-6">{children}</main>
+            <main className="flex-1 overflow-y-auto">
+              <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 lg:p-8">{children}</div>
+            </main>
           </div>
         </div>
       </body>

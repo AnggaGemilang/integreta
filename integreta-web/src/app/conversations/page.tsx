@@ -56,16 +56,16 @@ export default function ConversationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Log Percakapan</h1>
-        <p className="text-sm text-slate-500">
-          Riwayat tanya-jawab bot. Baris bertanda <span className="font-medium text-red-700">di-escalate</span>{" "}
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">Log Percakapan</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+          Riwayat tanya-jawab bot. Baris bertanda <span className="font-medium text-danger-fg">di-escalate</span>{" "}
           adalah pertanyaan yang TIDAK terjawab dokumen - masukan paling berharga untuk melengkapi korpus.
         </p>
       </div>
 
-      <div className="flex items-end gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex items-end gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex flex-col gap-1">
-          <label htmlFor="senderFilter" className="text-xs font-medium text-slate-600">
+          <label htmlFor="senderFilter" className="text-xs font-medium text-fg-muted">
             Filter nomor pengirim
           </label>
           <input
@@ -73,13 +73,13 @@ export default function ConversationsPage() {
             value={senderFilter}
             onChange={(e) => setSenderFilter(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && applyFilter()}
-            className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             placeholder="628123456789"
           />
         </div>
         <button
           onClick={applyFilter}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover"
         >
           Terapkan
         </button>
@@ -90,7 +90,7 @@ export default function ConversationsPage() {
               setAppliedSender("");
               setOffset(0);
             }}
-            className="text-sm font-medium text-slate-500 hover:underline"
+            className="text-sm font-medium text-fg-muted hover:underline"
           >
             Bersihkan filter
           </button>
@@ -98,12 +98,12 @@ export default function ConversationsPage() {
       </div>
 
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{error}</p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
             <tr>
               <th className="px-4 py-2 font-medium">Waktu</th>
               <th className="px-4 py-2 font-medium">Nomor</th>
@@ -113,17 +113,17 @@ export default function ConversationsPage() {
               <th className="px-4 py-2 font-medium">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {page === null && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-6 text-center text-fg-subtle">
                   Memuat...
                 </td>
               </tr>
             )}
             {page?.items.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-6 text-center text-fg-subtle">
                   Tidak ada log percakapan.
                 </td>
               </tr>
@@ -134,28 +134,28 @@ export default function ConversationsPage() {
                 <tr
                   key={log.id}
                   onClick={() => setExpandedId(expanded ? null : log.id)}
-                  className={`cursor-pointer hover:bg-slate-50 ${log.escalated ? "bg-red-50/50" : ""}`}
+                  className={`cursor-pointer hover:bg-bg-subtle ${log.escalated ? "bg-danger-subtle/50" : ""}`}
                 >
-                  <td className="px-4 py-2 whitespace-nowrap text-slate-600">
+                  <td className="px-4 py-2 whitespace-nowrap text-fg-muted">
                     {formatDate(log.created_at)}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-700">{log.sender_id}</td>
-                  <td className="px-4 py-2 text-slate-900">
+                  <td className="px-4 py-2 font-mono text-xs text-fg">{log.sender_id}</td>
+                  <td className="px-4 py-2 text-fg">
                     {expanded ? log.question : truncate(log.question)}
                   </td>
-                  <td className="px-4 py-2 text-slate-700">
+                  <td className="px-4 py-2 text-fg">
                     {expanded ? log.answer ?? "-" : truncate(log.answer)}
                   </td>
-                  <td className="px-4 py-2 text-slate-600">
+                  <td className="px-4 py-2 text-fg-muted">
                     {log.top_similarity != null ? log.top_similarity.toFixed(3) : "-"}
                   </td>
                   <td className="px-4 py-2">
                     {log.escalated ? (
-                      <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                      <span className="rounded bg-danger-subtle px-1.5 py-0.5 text-xs font-medium text-danger-fg">
                         Di-escalate
                       </span>
                     ) : (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">
+                      <span className="rounded bg-success-subtle px-1.5 py-0.5 text-xs font-medium text-success-fg">
                         Terjawab
                       </span>
                     )}
@@ -167,7 +167,7 @@ export default function ConversationsPage() {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-slate-600">
+      <div className="flex items-center justify-between text-sm text-fg-muted">
         <span>
           Halaman {currentPage} dari {totalPages} - total {total} log
         </span>
@@ -175,14 +175,14 @@ export default function ConversationsPage() {
           <button
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             disabled={offset === 0}
-            className="rounded-md border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40"
+            className="rounded-md border border-border px-3 py-1.5 font-medium disabled:opacity-40"
           >
             Sebelumnya
           </button>
           <button
             onClick={() => setOffset(offset + PAGE_SIZE)}
             disabled={offset + PAGE_SIZE >= total}
-            className="rounded-md border border-slate-300 px-3 py-1.5 font-medium disabled:opacity-40"
+            className="rounded-md border border-border px-3 py-1.5 font-medium disabled:opacity-40"
           >
             Berikutnya
           </button>

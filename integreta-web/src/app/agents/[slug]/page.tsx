@@ -2,28 +2,45 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  Mono,
+  PageHeader,
+  Problems,
+  Spinner,
+  Textarea,
+} from "@/components/ui";
+import { Conversation } from "@/components/flow/Conversation";
+import { FlowBuilder } from "@/components/flow/FlowBuilder";
+import type { ScriptConfig } from "@/components/flow/types";
 import type { AgentOut, PublishOut } from "@/lib/types";
 
-const CONTOH_SCRIPT = `{
-  "kind": "script",
-  "start": "SAPA",
-  "steps": [
+const CONTOH_ALUR: ScriptConfig = {
+  kind: "script",
+  start: "SAPA",
+  steps: [
     {
-      "id": "SAPA",
-      "send": [{ "type": "text", "text": "Halo! Ketik *SIAP* kalau sudah siap." }],
-      "expect": { "kind": "keyword", "keyword": "SIAP" },
-      "next": "TANYA"
+      id: "SAPA",
+      send: [{ type: "text", text: "Halo! Ketik *SIAP* kalau sudah siap mulai." }],
+      expect: { kind: "keyword", keyword: "SIAP" },
+      next: "TANYA",
     },
     {
-      "id": "TANYA",
-      "send": [{ "type": "text", "text": "Sudah terima laptop?\\n\\nA. Sudah\\nB. Belum" }],
-      "expect": { "kind": "choice", "options": ["A", "B"], "store_as": "laptop" },
-      "branch": { "A": "SELESAI", "B": "BANTUAN", "*": "BANTUAN" }
+      id: "TANYA",
+      send: [{ type: "text", text: "Sudah terima laptop dari IT?\n\nA. Sudah\nB. Belum" }],
+      expect: { kind: "choice", options: ["A", "B"], store_as: "laptop" },
+      branch: { A: "SELESAI", B: "BANTUAN", "*": "BANTUAN" },
     },
-    { "id": "BANTUAN", "send": [{ "type": "text", "text": "Tim IT akan menghubungi kamu." }] },
-    { "id": "SELESAI", "send": [{ "type": "text", "text": "Selamat bekerja!" }] }
-  ]
-}`;
+    { id: "BANTUAN", send: [{ type: "text", text: "Baik, tim IT akan menghubungi kamu." }] },
+    { id: "SELESAI", send: [{ type: "text", text: "Mantap, selamat bekerja!" }] },
+  ],
+};
 
 const CONTOH_RAG = `{
   "kind": "rag",
@@ -40,7 +57,9 @@ async function problemsFrom(res: Response): Promise<string[]> {
   const detail = payload?.detail;
   if (Array.isArray(detail)) {
     return detail.map((d) =>
-      typeof d === "string" ? d : `${(d as { loc?: unknown[] }).loc?.join(".")}: ${(d as { msg?: string }).msg}`,
+      typeof d === "string"
+        ? d
+        : `${((d as { loc?: unknown[] }).loc ?? []).slice(1).join(".")}: ${(d as { msg?: string }).msg}`,
     );
   }
   if (typeof detail === "string") return [detail];
@@ -51,21 +70,26 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
   const { slug } = use(params);
 
   const [agent, setAgent] = useState<AgentOut | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState("");
   const [day, setDay] = useState("");
   const [savingHeader, setSavingHeader] = useState(false);
   const [headerProblems, setHeaderProblems] = useState<string[]>([]);
+  const [headerSaved, setHeaderSaved] = useState(false);
 
-  const [config, setConfig] = useState("");
+  const [flow, setFlow] = useState<ScriptConfig | null>(null);
+  const [ragConfig, setRagConfig] = useState(CONTOH_RAG);
+  const [showJson, setShowJson] = useState(false);
+  const [jsonDraft, setJsonDraft] = useState("");
+
   const [publishing, setPublishing] = useState(false);
   const [publishProblems, setPublishProblems] = useState<string[]>([]);
   const [published, setPublished] = useState<PublishOut | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/agents/${slug}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`Gagal memuat agent (${res.status})`);
@@ -74,11 +98,23 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
       setName(data.name);
       setTrigger(data.trigger_text);
       setDay(data.day === null ? "" : String(data.day));
-      setConfig((current) =>
-        current || (data.kind === "rag" ? CONTOH_RAG : CONTOH_SCRIPT),
-      );
+      // Alur yang SEDANG terbit, bukan contoh. Tanpa ini, membuka agent yang
+      // sudah ada akan menampilkan contoh, dan menerbitkannya akan menimpa
+      // alur asli tanpa seorang pun menyadarinya.
+      if (data.current_version !== null) {
+        const configRes = await fetch(`/api/agents/${slug}/config`, { cache: "no-store" });
+        if (configRes.ok) {
+          const config = await configRes.json();
+          if (data.kind === "script") setFlow(config as ScriptConfig);
+          else setRagConfig(JSON.stringify(config, null, 2));
+        }
+      } else if (data.kind === "script") {
+        // Agent baru mulai dari contoh, supaya ada sesuatu untuk disunting
+        // alih-alih kanvas kosong yang tidak memberi petunjuk apa pun.
+        setFlow((current) => current ?? CONTOH_ALUR);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat agent");
+      setLoadError(err instanceof Error ? err.message : "Gagal memuat agent");
     }
   }, [slug]);
 
@@ -89,6 +125,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
 
   async function saveHeader() {
     setHeaderProblems([]);
+    setHeaderSaved(false);
     setSavingHeader(true);
     try {
       const res = await fetch(`/api/agents/${slug}`, {
@@ -104,6 +141,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
         setHeaderProblems(await problemsFrom(res));
         return;
       }
+      setHeaderSaved(true);
       await load();
     } finally {
       setSavingHeader(false);
@@ -114,14 +152,27 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
     setPublishProblems([]);
     setPublished(null);
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(config);
-    } catch (err) {
-      setPublishProblems([
-        `JSON tidak valid: ${err instanceof Error ? err.message : "tidak bisa dibaca"}`,
-      ]);
-      return;
+    let config: unknown;
+    if (agent?.kind === "rag") {
+      try {
+        config = JSON.parse(ragConfig);
+      } catch (err) {
+        setPublishProblems([
+          `JSON tidak valid: ${err instanceof Error ? err.message : "tidak terbaca"}`,
+        ]);
+        return;
+      }
+    } else if (showJson) {
+      try {
+        config = JSON.parse(jsonDraft);
+      } catch (err) {
+        setPublishProblems([
+          `JSON tidak valid: ${err instanceof Error ? err.message : "tidak terbaca"}`,
+        ]);
+        return;
+      }
+    } else {
+      config = flow;
     }
 
     setPublishing(true);
@@ -129,7 +180,7 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
       const res = await fetch(`/api/agents/${slug}/versions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: parsed }),
+        body: JSON.stringify({ config }),
       });
       if (!res.ok) {
         setPublishProblems(await problemsFrom(res));
@@ -142,155 +193,177 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
     }
   }
 
-  if (error) {
+  if (loadError) {
     return (
-      <div className="flex flex-col gap-4">
-        <Link href="/agents" className="text-sm text-slate-600 hover:underline">
+      <>
+        <Link href="/agents" className="text-sm text-fg-muted hover:text-fg">
           &larr; Semua agent
         </Link>
-        <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
-      </div>
+        <Alert tone="danger">{loadError}</Alert>
+      </>
     );
   }
 
   if (agent === null) {
-    return <p className="text-sm text-slate-400">Memuat...</p>;
+    return (
+      <p className="flex items-center gap-2 text-sm text-fg-subtle">
+        <Spinner /> Memuat...
+      </p>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <div>
-        <Link href="/agents" className="text-sm text-slate-600 hover:underline">
+        <Link href="/agents" className="text-sm text-fg-muted transition-colors hover:text-fg">
           &larr; Semua agent
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-slate-900">{agent.name}</h1>
-        <p className="text-sm text-slate-500">
-          <span className="font-mono">{agent.slug}</span> &middot; {agent.kind} &middot;{" "}
-          {agent.current_version === null
-            ? "belum punya versi terbit"
-            : `versi terbit v${agent.current_version}`}
-        </p>
       </div>
 
+      <PageHeader
+        title={agent.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <Mono>{agent.slug}</Mono>
+            <span>&middot;</span>
+            <span>{agent.kind === "rag" ? "tanya jawab dokumen" : "alur berjenjang"}</span>
+            <span>&middot;</span>
+            {agent.current_version === null ? (
+              <Badge tone="warning">belum ada versi terbit</Badge>
+            ) : (
+              <Badge tone="neutral">v{agent.current_version} terbit</Badge>
+            )}
+            {agent.enabled && <Badge tone="success">aktif</Badge>}
+          </span>
+        }
+        actions={
+          <Button variant="primary" onClick={() => void publish()} disabled={publishing}>
+            {publishing ? "Menerbitkan..." : "Terbitkan versi baru"}
+          </Button>
+        }
+      />
+
       {agent.current_version === null && (
-        <div className="rounded-md border border-slate-900 bg-slate-900 px-4 py-3 text-sm text-white">
-          <strong>Agent ini belum punya alur.</strong> Isi kotak &ldquo;Alur&rdquo; di
-          bawah - tekan <em>Isi dengan contoh</em> untuk mendapat kerangka yang bisa
-          langsung diubah - lalu tekan <em>Terbitkan versi baru</em>. Setelah itu agent
-          bisa diaktifkan, dan karyawan yang mengetik{" "}
+        <Alert tone="primary" title="Agent ini belum punya alur.">
+          Susun langkahnya di kanvas di bawah, lalu tekan <em>Terbitkan versi baru</em>.
+          Setelah terbit, agent bisa diaktifkan dan karyawan yang mengetik{" "}
           <span className="font-mono">{agent.trigger_text}</span> akan masuk ke alurnya.
-        </div>
+        </Alert>
       )}
 
       {agent.in_progress > 0 && (
-        <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          <strong>{agent.in_progress} orang</strong> sedang berada di tengah alur ini.
-          Mereka akan menyelesaikannya di versi yang mereka mulai - perubahan yang kamu
-          terbitkan sekarang tidak akan terlihat oleh mereka, dan posisi mereka tidak
-          hilang.
-        </div>
+        <Alert tone="warning" title={`${agent.in_progress} orang sedang di tengah alur ini.`}>
+          Mereka menyelesaikannya di versi yang mereka mulai - perubahan yang kamu
+          terbitkan sekarang tidak terlihat oleh mereka, dan posisi mereka tidak hilang.
+        </Alert>
       )}
 
-      <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Identitas</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="name" className="text-xs font-medium text-slate-600">
-              Nama
-            </label>
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-64 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="trigger" className="text-xs font-medium text-slate-600">
-              Kata pemicu
-            </label>
-            <input
+      {published && (
+        <Alert tone="success" title={`Terbit sebagai v${published.version}.`}>
+          {published.in_progress_at_publish > 0
+            ? `${published.in_progress_at_publish} orang yang sedang di tengah alur tetap memakai versi lama sampai selesai.`
+            : "Tidak ada yang sedang berada di tengah alur ini."}
+        </Alert>
+      )}
+
+      <Problems items={publishProblems} />
+
+      <Card>
+        <CardTitle>Identitas</CardTitle>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Nama" htmlFor="name">
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Kata pemicu" htmlFor="trigger">
+            <Input
               id="trigger"
               value={trigger}
               onChange={(e) => setTrigger(e.target.value)}
-              className="w-44 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="font-mono"
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="day" className="text-xs font-medium text-slate-600">
-              Hari ke- (opsional)
-            </label>
-            <input
+          </Field>
+          <Field label="Hari ke- (opsional)" htmlFor="day">
+            <Input
               id="day"
               value={day}
               onChange={(e) => setDay(e.target.value.replace(/\D/g, ""))}
-              className="w-28 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
             />
+          </Field>
+          <div className="flex items-end gap-2">
+            <Button onClick={() => void saveHeader()} disabled={savingHeader}>
+              {savingHeader ? "Menyimpan..." : "Simpan"}
+            </Button>
+            {headerSaved && <span className="pb-2 text-xs text-success-fg">tersimpan</span>}
           </div>
-          <button
-            onClick={() => void saveHeader()}
-            disabled={savingHeader}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-          >
-            {savingHeader ? "Menyimpan..." : "Simpan"}
-          </button>
         </div>
-        {headerProblems.length > 0 && (
-          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {headerProblems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <div className="mt-3">
+          <Problems items={headerProblems} />
+        </div>
+      </Card>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">Alur</h2>
-          <p className="text-xs text-slate-500">
-            Setiap kali diterbitkan, isinya menjadi versi baru yang tidak pernah diubah
-            lagi. Teks tebal memakai satu bintang (*begini*), bukan dua - ini dikirim
-            mentah ke WhatsApp.
-          </p>
-        </div>
-        <textarea
-          value={config}
-          onChange={(e) => setConfig(e.target.value)}
-          spellCheck={false}
-          rows={22}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-xs"
-        />
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => void publish()}
-            disabled={publishing}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-          >
-            {publishing ? "Menerbitkan..." : "Terbitkan versi baru"}
-          </button>
-          <button
-            onClick={() => setConfig(agent.kind === "rag" ? CONTOH_RAG : CONTOH_SCRIPT)}
-            className="text-sm font-medium text-slate-700 hover:underline"
-          >
-            Isi dengan contoh
-          </button>
-        </div>
-        {published && (
-          <div className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            Terbit sebagai v{published.version}.{" "}
-            {published.in_progress_at_publish > 0
-              ? `${published.in_progress_at_publish} orang yang sedang di tengah alur tetap memakai versi lama sampai selesai.`
-              : "Tidak ada yang sedang di tengah alur ini."}
+      {agent.kind === "rag" ? (
+        <Card>
+          <CardTitle hint="Protokol akurasi dan privasi tetap tetapan di backend - yang diatur di sini hanya persona dan instruksi tambahan.">
+            Pengaturan tanya jawab
+          </CardTitle>
+          <Textarea
+            value={ragConfig}
+            onChange={(e) => setRagConfig(e.target.value)}
+            rows={16}
+            spellCheck={false}
+            className="w-full font-mono text-xs"
+          />
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-fg">Alur</h2>
+              <p className="mt-0.5 text-xs text-fg-muted">
+                Seret untuk menata. Tarik garis dari titik di kanan node ke langkah
+                tujuannya. Klik node untuk menyunting isinya.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                if (!showJson && flow) setJsonDraft(JSON.stringify(flow, null, 2));
+                if (showJson) {
+                  try {
+                    setFlow(JSON.parse(jsonDraft) as ScriptConfig);
+                  } catch {
+                    /* biarkan draft-nya; tombol Terbitkan yang akan melapor */
+                  }
+                }
+                setShowJson((v) => !v);
+              }}
+            >
+              {showJson ? "Kembali ke kanvas" : "Lihat JSON"}
+            </Button>
           </div>
-        )}
-        {publishProblems.length > 0 && (
-          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {publishProblems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+
+          {showJson ? (
+            <Card padded={false}>
+              <Textarea
+                value={jsonDraft}
+                onChange={(e) => setJsonDraft(e.target.value)}
+                rows={24}
+                spellCheck={false}
+                className="w-full rounded-xl border-0 font-mono text-xs"
+              />
+            </Card>
+          ) : (
+            flow && <FlowBuilder config={flow} onChange={setFlow} />
+          )}
+
+          {flow && !showJson && (
+            <Card>
+              <Conversation config={flow} />
+            </Card>
+          )}
+        </div>
+      )}
+    </>
   );
 }

@@ -1,17 +1,38 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  LinkButton,
+  Mono,
+  PageHeader,
+  Problems,
+  Select,
+  Table,
+  TableState,
+  Tbody,
+  Td,
+  Th,
+} from "@/components/ui";
 import type { AgentKind, AgentOut } from "@/lib/types";
 
 const TRIGGER_HELP =
-  "Kata yang diketik karyawan untuk memulai alur ini. Minimal 3 huruf dan tidak boleh sama dengan trigger agent lain - kata pendek seperti \"YA\" akan menelan jawaban pilihan di alur lain.";
+  'Kata yang diketik karyawan untuk memulai alur ini. Minimal 3 huruf dan tidak boleh sama dengan trigger agent lain - kata pendek seperti "YA" akan menelan jawaban pilihan di alur lain.';
 
 async function problemsFrom(res: Response): Promise<string[]> {
   const payload = (await res.json().catch(() => null)) as { detail?: unknown } | null;
   const detail = payload?.detail;
-  if (Array.isArray(detail)) return detail.map(String);
+  if (Array.isArray(detail)) {
+    return detail.map((d) =>
+      typeof d === "string" ? d : ((d as { msg?: string }).msg ?? JSON.stringify(d)),
+    );
+  }
   if (typeof detail === "string") return [detail];
   return [`Permintaan ditolak (${res.status})`];
 }
@@ -19,8 +40,9 @@ async function problemsFrom(res: Response): Promise<string[]> {
 export default function AgentsPage() {
   const router = useRouter();
   const [rows, setRows] = useState<AgentOut[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string[]>([]);
   const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
 
   const [formSlug, setFormSlug] = useState("");
   const [formName, setFormName] = useState("");
@@ -30,13 +52,13 @@ export default function AgentsPage() {
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
+    setError([]);
     try {
       const res = await fetch("/api/agents", { cache: "no-store" });
       if (!res.ok) throw new Error(`Gagal memuat daftar agent (${res.status})`);
       setRows((await res.json()) as AgentOut[]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat daftar agent");
+      setError([err instanceof Error ? err.message : "Gagal memuat daftar agent"]);
       setRows([]);
     }
   }, []);
@@ -77,14 +99,14 @@ export default function AgentsPage() {
 
   async function toggleEnabled(agent: AgentOut) {
     setBusySlug(agent.slug);
-    setError(null);
+    setError([]);
     try {
       const res = await fetch(`/api/agents/${agent.slug}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: !agent.enabled }),
       });
-      if (!res.ok) setError((await problemsFrom(res)).join(" "));
+      if (!res.ok) setError(await problemsFrom(res));
       await load();
     } finally {
       setBusySlug(null);
@@ -92,188 +114,148 @@ export default function AgentsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Agent</h1>
-        <p className="text-sm text-slate-500">
-          Alur percakapan yang bisa dimulai karyawan dengan mengetik kata pemicunya.
-          Membuat agent dan menerbitkan alurnya adalah dua langkah: agent yang aktif
-          tapi belum punya versi terbit akan cocok dengan pemicunya lalu diam.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Agent"
+        description="Alur percakapan yang dimulai karyawan dengan mengetik kata pemicunya. Membuat agent dan menyusun alurnya adalah dua langkah - agent tanpa alur akan cocok dengan pemicunya lalu diam."
+        actions={
+          <Button variant="primary" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? "Tutup" : "Agent baru"}
+          </Button>
+        }
+      />
 
-      <form
-        onSubmit={handleAdd}
-        className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4"
-      >
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="slug" className="text-xs font-medium text-slate-600">
-              Slug
-            </label>
-            <input
-              id="slug"
-              value={formSlug}
-              onChange={(e) => setFormSlug(e.target.value.toUpperCase())}
-              className="w-40 rounded-md border border-slate-300 px-3 py-1.5 font-mono text-sm"
-              placeholder="ONBOARDING"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="name" className="text-xs font-medium text-slate-600">
-              Nama
-            </label>
-            <input
-              id="name"
-              value={formName}
-              onChange={(e) => setFormName(e.target.value)}
-              className="w-56 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
-              placeholder="Onboarding Karyawan Baru"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="kind" className="text-xs font-medium text-slate-600">
-              Jenis
-            </label>
-            <select
-              id="kind"
-              value={formKind}
-              onChange={(e) => setFormKind(e.target.value as AgentKind)}
-              className="w-40 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
-            >
-              <option value="script">script (alur berjenjang)</option>
-              <option value="rag">rag (tanya jawab dokumen)</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="trigger" className="text-xs font-medium text-slate-600">
-              Kata pemicu
-            </label>
-            <input
-              id="trigger"
-              value={formTrigger}
-              onChange={(e) => setFormTrigger(e.target.value)}
-              className="w-40 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
-              placeholder="ONBOARDING"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={adding || !formSlug || !formName || !formTrigger}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-          >
-            {adding ? "Menyimpan..." : "Tambah agent"}
-          </button>
-        </div>
-        <p className="text-xs text-slate-500">{TRIGGER_HELP}</p>
-        {formProblems.length > 0 && (
-          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formProblems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-      </form>
-
-      {error && (
-        <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+      {showForm && (
+        <Card>
+          <CardTitle hint={TRIGGER_HELP}>Agent baru</CardTitle>
+          <form onSubmit={handleAdd} className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Slug" htmlFor="slug" hint="Huruf kapital, angka, garis bawah.">
+                <Input
+                  id="slug"
+                  value={formSlug}
+                  onChange={(e) => setFormSlug(e.target.value.toUpperCase())}
+                  className="font-mono"
+                  placeholder="ONBOARDING"
+                />
+              </Field>
+              <Field label="Nama" htmlFor="name">
+                <Input
+                  id="name"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="Onboarding Karyawan Baru"
+                />
+              </Field>
+              <Field label="Jenis" htmlFor="kind">
+                <Select
+                  id="kind"
+                  value={formKind}
+                  onChange={(e) => setFormKind(e.target.value as AgentKind)}
+                >
+                  <option value="script">Alur berjenjang</option>
+                  <option value="rag">Tanya jawab dokumen</option>
+                </Select>
+              </Field>
+              <Field label="Kata pemicu" htmlFor="trigger">
+                <Input
+                  id="trigger"
+                  value={formTrigger}
+                  onChange={(e) => setFormTrigger(e.target.value)}
+                  placeholder="ONBOARDING"
+                />
+              </Field>
+            </div>
+            <Problems items={formProblems} />
+            <div>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={adding || !formSlug || !formName || !formTrigger}
+              >
+                {adding ? "Menyimpan..." : "Buat lalu susun alurnya"}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-2">Agent</th>
-              <th className="px-4 py-2">Jenis</th>
-              <th className="px-4 py-2">Pemicu</th>
-              <th className="px-4 py-2">Versi</th>
-              <th className="px-4 py-2">Sedang di dalam</th>
-              <th className="px-4 py-2">Status</th>
-              <th className="px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows === null && (
-              <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
-                  Memuat...
-                </td>
-              </tr>
-            )}
-            {rows?.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
-                  Belum ada agent.
-                </td>
-              </tr>
-            )}
-            {rows?.map((agent) => (
-              <tr key={agent.slug}>
-                <td className="px-4 py-2">
-                  <Link
+      <Problems items={error} />
+
+      <Table>
+        <thead>
+          <tr>
+            <Th>Agent</Th>
+            <Th>Pemicu</Th>
+            <Th>Alur</Th>
+            <Th>Di dalam</Th>
+            <Th>Status</Th>
+            <Th className="text-right">Aksi</Th>
+          </tr>
+        </thead>
+        <Tbody>
+          {(rows === null || rows.length === 0) && (
+            <TableState colSpan={6} loading={rows === null} empty="Belum ada agent." />
+          )}
+          {rows?.map((agent) => (
+            <tr key={agent.slug} className="transition-colors hover:bg-surface-hover">
+              <Td>
+                <p className="font-medium text-fg">{agent.name}</p>
+                <p className="mt-0.5 flex items-center gap-2">
+                  <Mono>{agent.slug}</Mono>
+                  <span className="text-xs text-fg-subtle">
+                    {agent.kind === "rag" ? "tanya jawab" : "berjenjang"}
+                  </span>
+                </p>
+              </Td>
+              <Td>
+                <Mono>{agent.trigger_text}</Mono>
+              </Td>
+              <Td>
+                {agent.current_version === null ? (
+                  <Badge tone="warning">belum ada</Badge>
+                ) : (
+                  <Badge tone="neutral">v{agent.current_version}</Badge>
+                )}
+              </Td>
+              <Td className="text-fg-muted">
+                {agent.in_progress > 0 ? `${agent.in_progress} orang` : "-"}
+              </Td>
+              <Td>
+                {agent.enabled ? (
+                  <Badge tone="success">aktif</Badge>
+                ) : (
+                  <Badge tone="neutral">nonaktif</Badge>
+                )}
+              </Td>
+              <Td>
+                <div className="flex items-center justify-end gap-2">
+                  <LinkButton
                     href={`/agents/${agent.slug}`}
-                    className="font-medium text-slate-900 hover:underline"
+                    size="sm"
+                    variant={agent.current_version === null ? "primary" : "secondary"}
                   >
-                    {agent.name}
-                  </Link>
-                  <div className="font-mono text-xs text-slate-400">{agent.slug}</div>
-                </td>
-                <td className="px-4 py-2 text-slate-600">{agent.kind}</td>
-                <td className="px-4 py-2 font-mono text-slate-700">{agent.trigger_text}</td>
-                <td className="px-4 py-2 text-slate-600">
-                  {agent.current_version === null ? (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700">
-                      belum terbit
-                    </span>
-                  ) : (
-                    `v${agent.current_version}`
-                  )}
-                </td>
-                <td className="px-4 py-2 text-slate-600">
-                  {agent.in_progress > 0 ? `${agent.in_progress} orang` : "-"}
-                </td>
-                <td className="px-4 py-2">
-                  {agent.enabled ? (
-                    <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">
-                      aktif
-                    </span>
-                  ) : (
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
-                      nonaktif
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-2">
-                  <div className="flex items-center justify-end gap-3">
-                    <Link
-                      href={`/agents/${agent.slug}`}
-                      className={
-                        agent.current_version === null
-                          ? "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
-                          : "text-sm font-medium text-slate-700 hover:underline"
-                      }
-                    >
-                      {agent.current_version === null ? "Atur alur" : "Ubah alur"}
-                    </Link>
-                    <button
-                      onClick={() => void toggleEnabled(agent)}
-                      disabled={busySlug === agent.slug || agent.current_version === null}
-                      title={
-                        agent.current_version === null
-                          ? "Atur alurnya dulu - agent aktif tanpa alur akan cocok dengan pemicunya lalu diam"
-                          : undefined
-                      }
-                      className="text-sm font-medium text-slate-700 hover:underline disabled:opacity-40"
-                    >
-                      {agent.enabled ? "Nonaktifkan" : "Aktifkan"}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+                    {agent.current_version === null ? "Susun alur" : "Ubah alur"}
+                  </LinkButton>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void toggleEnabled(agent)}
+                    disabled={busySlug === agent.slug || agent.current_version === null}
+                    title={
+                      agent.current_version === null
+                        ? "Susun alurnya dulu - agent aktif tanpa alur akan cocok dengan pemicunya lalu diam"
+                        : undefined
+                    }
+                  >
+                    {agent.enabled ? "Nonaktifkan" : "Aktifkan"}
+                  </Button>
+                </div>
+              </Td>
+            </tr>
+          ))}
+        </Tbody>
+      </Table>
+    </>
   );
 }

@@ -261,6 +261,24 @@ class AgentRepository:
                 (self._tenant_id, agent_id),
             ).fetchone()[0]
 
+    def published_config(self, slug: str) -> dict | None:
+        """The config of this agent's current published version.
+
+        The editor needs it to open a flow for editing. Without it the editor
+        can only ever start from a blank or an example, and publishing would
+        overwrite whatever was really there."""
+        pool = get_pool()
+        with pool.connection() as conn:
+            row = conn.execute(
+                "SELECT v.config FROM agents a "
+                "JOIN agent_versions v ON v.agent_id = a.id AND v.version = a.current_version "
+                "WHERE a.tenant_id = %s AND a.slug = %s",
+                (self._tenant_id, slug),
+            ).fetchone()
+        if row is None:
+            return None
+        return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
     def other_triggers(self, exclude_slug: str | None = None) -> list[str]:
         """Triggers already claimed by this tenant's other enabled agents.
 

@@ -150,8 +150,8 @@ export default function BroadcastPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Broadcast</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">Broadcast</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
           Memulai alur dari sisi kita, menggantikan pesan pemicu yang biasanya diketik
           karyawan. Penerima langsung menerima pesan intro agent, lalu tinggal membalas
           seperti biasa. Pengiriman diberi jeda - jangan tutup halaman ini kalau ingin
@@ -159,12 +159,12 @@ export default function BroadcastPage() {
         </p>
       </div>
 
-      {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {error && <div className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{error}</div>}
 
-      <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="kind" className="text-xs font-medium text-slate-600">
+            <label htmlFor="kind" className="text-xs font-medium text-fg-muted">
               Kirim apa
             </label>
             <select
@@ -174,7 +174,7 @@ export default function BroadcastPage() {
                 setKind(e.target.value as "agent" | "text");
                 setPreview(null);
               }}
-              className="w-52 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-52 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             >
               <option value="agent">Mulai agent</option>
               <option value="text">Pesan teks biasa</option>
@@ -182,14 +182,14 @@ export default function BroadcastPage() {
           </div>
           {kind === "agent" ? (
             <div className="flex flex-col gap-1">
-              <label htmlFor="agent" className="text-xs font-medium text-slate-600">
+              <label htmlFor="agent" className="text-xs font-medium text-fg-muted">
                 Agent
               </label>
               <select
                 id="agent"
                 value={agentSlug}
                 onChange={(e) => setAgentSlug(e.target.value)}
-                className="w-72 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                className="w-72 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
               >
                 <option value="">- pilih agent -</option>
                 {agents.map((a) => (
@@ -201,7 +201,7 @@ export default function BroadcastPage() {
             </div>
           ) : (
             <div className="flex flex-1 flex-col gap-1">
-              <label htmlFor="message" className="text-xs font-medium text-slate-600">
+              <label htmlFor="message" className="text-xs font-medium text-fg-muted">
                 Pesan (format WhatsApp: *tebal*, _miring_)
               </label>
               <textarea
@@ -209,7 +209,7 @@ export default function BroadcastPage() {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={3}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
               />
             </div>
           )}
@@ -219,33 +219,33 @@ export default function BroadcastPage() {
           <button
             onClick={() => void runPreview()}
             disabled={busy || !canSend}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-md border border-border px-4 py-2 text-sm font-medium text-fg hover:bg-bg-subtle disabled:opacity-50"
           >
             Pratinjau
           </button>
           <button
             onClick={() => void send()}
             disabled={busy || !canSend || preview === null}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-50"
             title={preview === null ? "Pratinjau dulu sebelum mengirim" : undefined}
           >
             {busy ? "Mengirim..." : `Kirim ke ${selected.size} nomor`}
           </button>
-          <span className="text-xs text-slate-500">{selected.size} nomor dipilih</span>
+          <span className="text-xs text-fg-muted">{selected.size} nomor dipilih</span>
         </div>
 
         {preview && (
-          <div className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <div className="rounded-md bg-bg-subtle px-3 py-2 text-sm text-fg">
             <strong>{preview.will_send}</strong> dari {preview.total} nomor akan menerima.
             {preview.inactive.length > 0 && (
-              <div className="text-amber-700">
+              <div className="text-warning-fg">
                 {preview.inactive.length} dilewati karena nonaktif:{" "}
                 {preview.inactive.slice(0, 5).join(", ")}
                 {preview.inactive.length > 5 && " ..."}
               </div>
             )}
             {preview.in_another_flow.length > 0 && (
-              <div className="text-amber-700">
+              <div className="text-warning-fg">
                 {preview.in_another_flow.length} sedang di tengah alur lain dan dilewati
                 supaya kemajuannya tidak hilang:{" "}
                 {preview.in_another_flow.slice(0, 5).join(", ")}
@@ -256,7 +256,7 @@ export default function BroadcastPage() {
         )}
 
         {problems.length > 0 && (
-          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">
             {problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -264,9 +264,9 @@ export default function BroadcastPage() {
         )}
       </section>
 
-      <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <section className="overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
             <tr>
               <th className="px-4 py-2">
                 <input
@@ -282,17 +282,17 @@ export default function BroadcastPage() {
               <th className="px-4 py-2">Angkatan</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {numbers === null && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={5} className="px-4 py-6 text-center text-fg-subtle">
                   Memuat...
                 </td>
               </tr>
             )}
             {numbers?.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={5} className="px-4 py-6 text-center text-fg-subtle">
                   Belum ada nomor aktif.
                 </td>
               </tr>
@@ -307,10 +307,10 @@ export default function BroadcastPage() {
                     aria-label={`Pilih ${n.phone_number}`}
                   />
                 </td>
-                <td className="px-4 py-2 font-mono text-slate-700">{n.phone_number}</td>
-                <td className="px-4 py-2 text-slate-700">{n.name ?? "-"}</td>
-                <td className="px-4 py-2 text-slate-600">{n.department ?? "-"}</td>
-                <td className="px-4 py-2 text-slate-600">{n.cohort ?? "-"}</td>
+                <td className="px-4 py-2 font-mono text-fg">{n.phone_number}</td>
+                <td className="px-4 py-2 text-fg">{n.name ?? "-"}</td>
+                <td className="px-4 py-2 text-fg-muted">{n.department ?? "-"}</td>
+                <td className="px-4 py-2 text-fg-muted">{n.cohort ?? "-"}</td>
               </tr>
             ))}
           </tbody>
@@ -318,10 +318,10 @@ export default function BroadcastPage() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-slate-900">Riwayat</h2>
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <h2 className="text-sm font-semibold text-fg">Riwayat</h2>
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="px-4 py-2">Waktu</th>
                 <th className="px-4 py-2">Jenis</th>
@@ -330,32 +330,32 @@ export default function BroadcastPage() {
                 <th className="px-4 py-2" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {history.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-6 text-center text-fg-subtle">
                     Belum ada broadcast.
                   </td>
                 </tr>
               )}
               {history.map((b) => (
                 <tr key={b.id}>
-                  <td className="px-4 py-2 text-slate-600">{when(b.created_at)}</td>
-                  <td className="px-4 py-2 text-slate-600">{b.kind}</td>
+                  <td className="px-4 py-2 text-fg-muted">{when(b.created_at)}</td>
+                  <td className="px-4 py-2 text-fg-muted">{b.kind}</td>
                   <td className="px-4 py-2">
                     <span
                       className={
                         b.status === "done"
-                          ? "rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700"
+                          ? "rounded bg-success-subtle px-1.5 py-0.5 text-xs font-medium text-success-fg"
                           : b.status === "failed"
-                            ? "rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700"
-                            : "rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700"
+                            ? "rounded bg-danger-subtle px-1.5 py-0.5 text-xs font-medium text-danger-fg"
+                            : "rounded bg-warning-subtle px-1.5 py-0.5 text-xs font-medium text-warning-fg"
                       }
                     >
                       {b.status}
                     </span>
                   </td>
-                  <td className="px-4 py-2 text-slate-600">
+                  <td className="px-4 py-2 text-fg-muted">
                     {b.counts.sent} terkirim
                     {b.counts.skipped > 0 && `, ${b.counts.skipped} dilewati`}
                     {b.counts.failed > 0 && `, ${b.counts.failed} gagal`}
@@ -364,7 +364,7 @@ export default function BroadcastPage() {
                   <td className="px-4 py-2 text-right">
                     <button
                       onClick={() => void openRecipients(b.id)}
-                      className="text-sm font-medium text-slate-700 hover:underline"
+                      className="text-sm font-medium text-fg hover:underline"
                     >
                       {openId === b.id ? "Tutup" : "Rincian"}
                     </button>
@@ -375,9 +375,9 @@ export default function BroadcastPage() {
           </table>
         </div>
         {openId !== null && (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
                 <tr>
                   <th className="px-4 py-2">Nomor</th>
                   <th className="px-4 py-2">Status</th>
@@ -385,13 +385,13 @@ export default function BroadcastPage() {
                   <th className="px-4 py-2">Terkirim</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {recipients.map((r) => (
                   <tr key={r.phone_number}>
-                    <td className="px-4 py-2 font-mono text-slate-700">{r.phone_number}</td>
-                    <td className="px-4 py-2 text-slate-600">{r.status}</td>
-                    <td className="px-4 py-2 text-slate-500">{r.detail ?? "-"}</td>
-                    <td className="px-4 py-2 text-slate-600">{when(r.sent_at)}</td>
+                    <td className="px-4 py-2 font-mono text-fg">{r.phone_number}</td>
+                    <td className="px-4 py-2 text-fg-muted">{r.status}</td>
+                    <td className="px-4 py-2 text-fg-muted">{r.detail ?? "-"}</td>
+                    <td className="px-4 py-2 text-fg-muted">{when(r.sent_at)}</td>
                   </tr>
                 ))}
               </tbody>

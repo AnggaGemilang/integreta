@@ -162,8 +162,8 @@ export default function EmployeesPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Karyawan</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">Karyawan</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
           Nomor WhatsApp yang boleh memakai bot. Nonaktifkan, jangan hapus -
           riwayat percakapan dan attempt lesson masih merujuk orang tersebut.
         </p>
@@ -171,97 +171,97 @@ export default function EmployeesPage() {
 
       <form
         onSubmit={handleAdd}
-        className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4"
+        className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm"
       >
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="phone" className="text-xs font-medium text-slate-600">
+            <label htmlFor="phone" className="text-xs font-medium text-fg-muted">
               Nomor WhatsApp
             </label>
             <input
               id="phone"
               value={formPhone}
               onChange={(e) => setFormPhone(e.target.value.trim())}
-              className="w-44 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-44 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
               placeholder="628123456789"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="name" className="text-xs font-medium text-slate-600">
+            <label htmlFor="name" className="text-xs font-medium text-fg-muted">
               Nama
             </label>
             <input
               id="name"
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
-              className="w-44 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-44 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="employeeId" className="text-xs font-medium text-slate-600">
+            <label htmlFor="employeeId" className="text-xs font-medium text-fg-muted">
               ID Karyawan
             </label>
             <input
               id="employeeId"
               value={formEmployeeId}
               onChange={(e) => setFormEmployeeId(e.target.value)}
-              className="w-32 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-32 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="department" className="text-xs font-medium text-slate-600">
+            <label htmlFor="department" className="text-xs font-medium text-fg-muted">
               Departemen
             </label>
             <input
               id="department"
               value={formDepartment}
               onChange={(e) => setFormDepartment(e.target.value)}
-              className="w-36 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-36 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="cohort" className="text-xs font-medium text-slate-600">
+            <label htmlFor="cohort" className="text-xs font-medium text-fg-muted">
               Cohort
             </label>
             <input
               id="cohort"
               value={formCohort}
               onChange={(e) => setFormCohort(e.target.value)}
-              className="w-28 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-28 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="area" className="text-xs font-medium text-slate-600">
+            <label htmlFor="area" className="text-xs font-medium text-fg-muted">
               Area
             </label>
             <input
               id="area"
               value={formArea}
               onChange={(e) => setFormArea(e.target.value)}
-              className="w-28 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="w-28 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex items-end">
             <button
               type="submit"
               disabled={adding || !formPhone}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-50"
             >
               {adding ? "Menambah..." : "Tambah"}
             </button>
           </div>
         </div>
-        <p className="text-xs text-slate-400">{PHONE_HELP}</p>
-        {formError && <p className="text-sm text-red-600">{formError}</p>}
+        <p className="text-xs text-fg-subtle">{PHONE_HELP}</p>
+        {formError && <p className="text-sm text-danger-fg">{formError}</p>}
       </form>
 
       {error && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{error}</p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
             <tr>
               <th className="px-4 py-2 font-medium">Nomor</th>
               <th className="px-4 py-2 font-medium">Nama</th>
@@ -274,17 +274,17 @@ export default function EmployeesPage() {
               <th className="px-4 py-2 font-medium" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-border">
             {rows === null && (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={9} className="px-4 py-6 text-center text-fg-subtle">
                   Memuat...
                 </td>
               </tr>
             )}
             {rows?.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={9} className="px-4 py-6 text-center text-fg-subtle">
                   Belum ada karyawan terdaftar.
                 </td>
               </tr>
@@ -293,8 +293,8 @@ export default function EmployeesPage() {
               const isEditing = editingPhone === row.phone_number;
               const busy = busyPhone === row.phone_number;
               return (
-                <tr key={row.phone_number} className={row.is_active ? "" : "bg-slate-50"}>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-700">
+                <tr key={row.phone_number} className={row.is_active ? "" : "bg-bg-subtle"}>
+                  <td className="px-4 py-2 font-mono text-xs text-fg">
                     {row.phone_number}
                   </td>
                   {isEditing && editState ? (
@@ -305,7 +305,7 @@ export default function EmployeesPage() {
                           onChange={(e) =>
                             setEditState({ ...editState, name: e.target.value })
                           }
-                          className="w-32 rounded border border-slate-300 px-2 py-1 text-sm"
+                          className="w-32 rounded border border-border px-2 py-1 text-sm"
                         />
                       </td>
                       <td className="px-2 py-1">
@@ -314,7 +314,7 @@ export default function EmployeesPage() {
                           onChange={(e) =>
                             setEditState({ ...editState, employee_id: e.target.value })
                           }
-                          className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+                          className="w-24 rounded border border-border px-2 py-1 text-sm"
                         />
                       </td>
                       <td className="px-2 py-1">
@@ -323,7 +323,7 @@ export default function EmployeesPage() {
                           onChange={(e) =>
                             setEditState({ ...editState, department: e.target.value })
                           }
-                          className="w-28 rounded border border-slate-300 px-2 py-1 text-sm"
+                          className="w-28 rounded border border-border px-2 py-1 text-sm"
                         />
                       </td>
                       <td className="px-2 py-1">
@@ -332,7 +332,7 @@ export default function EmployeesPage() {
                           onChange={(e) =>
                             setEditState({ ...editState, cohort: e.target.value })
                           }
-                          className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+                          className="w-24 rounded border border-border px-2 py-1 text-sm"
                         />
                       </td>
                       <td className="px-2 py-1">
@@ -341,38 +341,38 @@ export default function EmployeesPage() {
                           onChange={(e) =>
                             setEditState({ ...editState, area: e.target.value })
                           }
-                          className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+                          className="w-24 rounded border border-border px-2 py-1 text-sm"
                         />
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="px-4 py-2 text-slate-700">{row.name || "-"}</td>
-                      <td className="px-4 py-2 text-slate-700">{row.employee_id || "-"}</td>
-                      <td className="px-4 py-2 text-slate-700">{row.department || "-"}</td>
-                      <td className="px-4 py-2 text-slate-700">{row.cohort || "-"}</td>
-                      <td className="px-4 py-2 text-slate-700">{row.area || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.name || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.employee_id || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.department || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.cohort || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.area || "-"}</td>
                     </>
                   )}
                   <td className="px-4 py-2">
                     {row.is_active ? (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700">
+                      <span className="rounded bg-success-subtle px-1.5 py-0.5 text-xs font-medium text-success-fg">
                         Aktif
                       </span>
                     ) : (
-                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                      <span className="rounded bg-bg-subtle px-1.5 py-0.5 text-xs font-medium text-fg-muted">
                         Nonaktif
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-slate-600">{formatDate(row.created_at)}</td>
+                  <td className="px-4 py-2 text-fg-muted">{formatDate(row.created_at)}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">
                     {isEditing ? (
                       <div className="flex justify-end gap-3">
                         <button
                           onClick={() => saveEdit(row.phone_number)}
                           disabled={busy}
-                          className="text-sm font-medium text-emerald-700 hover:underline disabled:opacity-50"
+                          className="text-sm font-medium text-success-fg hover:underline disabled:opacity-50"
                         >
                           Simpan
                         </button>
@@ -381,7 +381,7 @@ export default function EmployeesPage() {
                             setEditingPhone(null);
                             setEditState(null);
                           }}
-                          className="text-sm font-medium text-slate-500 hover:underline"
+                          className="text-sm font-medium text-fg-muted hover:underline"
                         >
                           Batal
                         </button>
@@ -390,14 +390,14 @@ export default function EmployeesPage() {
                       <div className="flex justify-end gap-3">
                         <button
                           onClick={() => startEdit(row)}
-                          className="text-sm font-medium text-slate-700 hover:underline"
+                          className="text-sm font-medium text-fg hover:underline"
                         >
                           Ubah
                         </button>
                         <button
                           onClick={() => toggleActive(row)}
                           disabled={busy}
-                          className="text-sm font-medium text-amber-700 hover:underline disabled:opacity-50"
+                          className="text-sm font-medium text-warning-fg hover:underline disabled:opacity-50"
                         >
                           {row.is_active ? "Nonaktifkan" : "Aktifkan"}
                         </button>

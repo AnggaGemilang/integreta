@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Dot, Spinner, cx } from "@/components/ui";
 
 type Status = "checking" | "online" | "offline";
 
@@ -19,26 +20,37 @@ export function BackendStatus() {
       }
     }
 
-    check();
-    const interval = setInterval(check, 15000);
+    void check();
+    const interval = setInterval(() => void check(), 15000);
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
   }, []);
 
-  const config: Record<Status, { label: string; dot: string }> = {
-    checking: { label: "Memeriksa...", dot: "bg-slate-300" },
-    online: { label: "Backend online", dot: "bg-emerald-500" },
-    offline: { label: "Backend tidak terjangkau", dot: "bg-red-500" },
-  };
-
-  const current = config[status];
+  if (status === "checking") {
+    return (
+      <span className="flex items-center gap-2 text-sm text-fg-subtle">
+        <Spinner className="h-3.5 w-3.5" />
+        Memeriksa
+      </span>
+    );
+  }
 
   return (
-    <div className="flex items-center gap-2 text-sm text-slate-600">
-      <span className={`h-2 w-2 rounded-full ${current.dot}`} />
-      {current.label}
-    </div>
+    <span
+      className={cx(
+        "flex items-center gap-2 rounded-lg px-2.5 py-1 text-sm",
+        status === "online" ? "text-fg-muted" : "bg-danger-subtle text-danger-fg",
+      )}
+      title={
+        status === "offline"
+          ? "API tidak menjawab. Cek `docker compose ps` di integreta-app."
+          : undefined
+      }
+    >
+      <Dot tone={status === "online" ? "success" : "danger"} />
+      {status === "online" ? "Backend online" : "Backend tidak terjangkau"}
+    </span>
   );
 }

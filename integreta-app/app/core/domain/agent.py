@@ -23,6 +23,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.core.domain.lesson import Step
 
 
+class CanvasPosition(BaseModel):
+    """Where one step sits on the editor canvas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float
+    y: float
+
+
 class ScriptConfig(BaseModel):
     """A branching flow: where to start, and the steps it can reach."""
 
@@ -31,6 +40,15 @@ class ScriptConfig(BaseModel):
     kind: Literal["script"] = "script"
     start: str = Field(min_length=1)
     steps: list[Step] = Field(min_length=1)
+
+    #: Where each step sits in the visual editor, keyed by step id.
+    #:
+    #: Presentation data in a config the engine reads, which is a trade worth
+    #: naming: the alternative is re-deriving the layout on every load, so a
+    #: flow anyone has arranged by hand snaps back to a machine's idea of tidy
+    #: the next time it is opened. The lesson engine never reads this, a flow
+    #: without it still runs, and a stale entry for a deleted step is ignored.
+    layout: dict[str, CanvasPosition] = {}
 
 
 class RagConfig(BaseModel):

@@ -71,8 +71,8 @@ export default function SessionsPage() {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Sesi Aktif</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Sesi Aktif</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
             Sesi percakapan WhatsApp yang sedang berlangsung di Redis. Hilang
             sendiri setelah TTL habis - daftar ini berubah tanpa ada yang
             melakukan apa-apa.
@@ -80,12 +80,12 @@ export default function SessionsPage() {
         </div>
 
         {error && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{error}</p>
         )}
 
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-bg-subtle text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Nomor</th>
                 <th className="px-4 py-2 font-medium">Giliran</th>
@@ -93,17 +93,17 @@ export default function SessionsPage() {
                 <th className="px-4 py-2 font-medium" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {sessions === null && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-6 text-center text-fg-subtle">
                     Memuat...
                   </td>
                 </tr>
               )}
               {sessions?.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-6 text-center text-fg-subtle">
                     Tidak ada sesi aktif.
                   </td>
                 </tr>
@@ -112,13 +112,13 @@ export default function SessionsPage() {
                 <tr
                   key={s.sender_id}
                   onClick={() => openDetail(s.sender_id)}
-                  className={`cursor-pointer hover:bg-slate-50 ${
-                    selected === s.sender_id ? "bg-slate-100" : ""
+                  className={`cursor-pointer hover:bg-bg-subtle ${
+                    selected === s.sender_id ? "bg-bg-subtle" : ""
                   }`}
                 >
-                  <td className="px-4 py-2 font-mono text-xs text-slate-700">{s.sender_id}</td>
-                  <td className="px-4 py-2 text-slate-600">{s.turn_count}</td>
-                  <td className="px-4 py-2 text-slate-600">{formatTtl(s.ttl_seconds)}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-fg">{s.sender_id}</td>
+                  <td className="px-4 py-2 text-fg-muted">{s.turn_count}</td>
+                  <td className="px-4 py-2 text-fg-muted">{formatTtl(s.ttl_seconds)}</td>
                   <td className="px-4 py-2 text-right">
                     <button
                       onClick={(e) => {
@@ -126,7 +126,7 @@ export default function SessionsPage() {
                         closeSession(s.sender_id);
                       }}
                       disabled={closingId === s.sender_id}
-                      className="text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                      className="text-sm font-medium text-danger-fg hover:underline disabled:opacity-50"
                     >
                       {closingId === s.sender_id ? "Menutup..." : "Tutup"}
                     </button>
@@ -138,19 +138,19 @@ export default function SessionsPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
-        <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <span className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
           Riwayat sesi
         </span>
-        {!selected && <p className="text-sm text-slate-400">Pilih sesi di tabel kiri.</p>}
+        {!selected && <p className="text-sm text-fg-subtle">Pilih sesi di tabel kiri.</p>}
         {selected && detailError && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{detailError}</p>
+          <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{detailError}</p>
         )}
         {selected && !detail && !detailError && (
-          <p className="text-sm text-slate-400">Memuat...</p>
+          <p className="text-sm text-fg-subtle">Memuat...</p>
         )}
         {detail && detail.history.length === 0 && (
-          <p className="text-sm text-slate-400">Belum ada riwayat pada sesi ini.</p>
+          <p className="text-sm text-fg-subtle">Belum ada riwayat pada sesi ini.</p>
         )}
         {detail && detail.history.length > 0 && (
           <ul className="flex flex-col gap-2">
@@ -158,7 +158,7 @@ export default function SessionsPage() {
               <li
                 key={i}
                 className={`rounded p-2 text-sm whitespace-pre-wrap ${
-                  turn.role === "user" ? "bg-slate-100 text-slate-900" : "bg-sky-50 text-sky-900"
+                  turn.role === "user" ? "bg-bg-subtle text-fg" : "bg-primary-subtle text-sky-900"
                 }`}
               >
                 <span className="mb-1 block text-xs font-medium uppercase tracking-wide opacity-60">

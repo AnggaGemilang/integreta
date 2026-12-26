@@ -1,6 +1,176 @@
 @import "tailwindcss";
 
+/* Tema dipilih lewat class di <html>, bukan hanya prefers-color-scheme, supaya
+   pilihan pengguna menang atas setelan sistem. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Token semantik.
+
+   Yang dinamai di sini adalah PERANNYA (permukaan, garis, teks redup), bukan
+   warnanya. Itu yang membuat mode gelap cukup menukar nilai di satu tempat,
+   alih-alih menaburkan `dark:` di setiap elemen di setiap halaman - cara kedua
+   selalu meninggalkan satu dua elemen yang terlewat dan baru ketahuan oleh
+   pengguna.
+--------------------------------------------------------------------------- */
+
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --bg-subtle: oklch(0.96 0.004 250);
+  --surface: oklch(1 0 0);
+  --surface-raised: oklch(1 0 0);
+  --surface-hover: oklch(0.97 0.003 250);
+
+  --border: oklch(0.91 0.005 250);
+  --border-strong: oklch(0.84 0.008 250);
+
+  --fg: oklch(0.23 0.014 256);
+  --fg-muted: oklch(0.52 0.012 256);
+  --fg-subtle: oklch(0.66 0.01 256);
+
+  --primary: oklch(0.52 0.19 272);
+  --primary-hover: oklch(0.46 0.19 272);
+  --primary-fg: oklch(1 0 0);
+  --primary-subtle: oklch(0.95 0.03 272);
+  --primary-subtle-fg: oklch(0.43 0.17 272);
+
+  --success: oklch(0.62 0.15 158);
+  --success-subtle: oklch(0.95 0.04 158);
+  --success-fg: oklch(0.42 0.12 158);
+
+  --warning: oklch(0.73 0.15 70);
+  --warning-subtle: oklch(0.96 0.05 80);
+  --warning-fg: oklch(0.48 0.12 60);
+
+  --danger: oklch(0.58 0.2 25);
+  --danger-subtle: oklch(0.95 0.03 25);
+  --danger-fg: oklch(0.47 0.18 25);
+
+  --ring: oklch(0.52 0.19 272 / 0.4);
+  --shadow-color: 250 30% 30%;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.17 0.012 265);
+  --bg-subtle: oklch(0.14 0.012 265);
+  --surface: oklch(0.21 0.013 265);
+  --surface-raised: oklch(0.24 0.014 265);
+  --surface-hover: oklch(0.26 0.015 265);
+
+  --border: oklch(0.3 0.015 265);
+  --border-strong: oklch(0.38 0.018 265);
+
+  --fg: oklch(0.96 0.003 265);
+  --fg-muted: oklch(0.73 0.012 265);
+  --fg-subtle: oklch(0.6 0.014 265);
+
+  --primary: oklch(0.65 0.17 272);
+  --primary-hover: oklch(0.71 0.16 272);
+  --primary-fg: oklch(0.15 0.02 272);
+  --primary-subtle: oklch(0.3 0.07 272);
+  --primary-subtle-fg: oklch(0.84 0.1 272);
+
+  --success: oklch(0.7 0.14 158);
+  --success-subtle: oklch(0.28 0.06 158);
+  --success-fg: oklch(0.84 0.12 158);
+
+  --warning: oklch(0.79 0.14 75);
+  --warning-subtle: oklch(0.3 0.06 70);
+  --warning-fg: oklch(0.87 0.12 80);
+
+  --danger: oklch(0.67 0.18 25);
+  --danger-subtle: oklch(0.3 0.08 25);
+  --danger-fg: oklch(0.85 0.12 25);
+
+  --ring: oklch(0.65 0.17 272 / 0.45);
+  --shadow-color: 265 50% 3%;
+
+  color-scheme: dark;
+}
+
+/* `inline` supaya utilitas yang dihasilkan menunjuk var()-nya, bukan menyalin
+   nilainya - tanpa itu, menukar nilai di .dark tidak akan berpengaruh. */
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-subtle-fg: var(--primary-subtle-fg);
+
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-fg: var(--success-fg);
+
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-fg: var(--warning-fg);
+
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-fg: var(--danger-fg);
+}
+
+/* ---------------------------------------------------------------------------
+   Dasar
+--------------------------------------------------------------------------- */
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fokus yang selalu terlihat di kedua tema. Tanpa ini, navigasi keyboard di
+   mode gelap praktis buta. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--primary-subtle);
+  color: var(--primary-subtle-fg);
+}
+
+/* Scrollbar ikut tema; bawaannya tetap terang di mode gelap pada banyak
+   browser dan terlihat seperti cacat render. */
+* {
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+/* Pergantian tema yang halus, TAPI tidak saat halaman baru dimuat - transisi
+   saat muat membuat tema tersimpan terlihat "berkedip" dari terang ke gelap. */
+.theme-ready * {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.theme-ready .no-theme-transition,
+.theme-ready .no-theme-transition * {
+  transition: none;
 }

@@ -43,6 +43,20 @@ def read_agent(slug: str, c: Container = Depends(tenant_container)):
     return agent
 
 
+@router.get("/{slug}/config")
+def read_config(slug: str, c: Container = Depends(tenant_container)):
+    """The flow this agent currently runs.
+
+    Separate from the agent record because it is big and only the editor wants
+    it - the listing would carry every step of every flow for nothing."""
+    if c.agents.get_agent(slug) is None:
+        raise HTTPException(status_code=404, detail="Agent tidak ditemukan")
+    config = c.agents.published_config(slug)
+    if config is None:
+        raise HTTPException(status_code=404, detail="Agent belum punya versi terbit")
+    return config
+
+
 @router.post("", response_model=AgentOut, status_code=201)
 def create_agent(payload: AgentIn, c: Container = Depends(tenant_container)):
     if c.agents.get_agent(payload.slug) is not None:

@@ -1,31 +1,99 @@
-import Link from "next/link";
+"use client";
 
-const links = [
-  { href: "/agents", label: "Agent" },
-  { href: "/broadcast", label: "Broadcast" },
-  { href: "/documents", label: "Dokumen" },
-  { href: "/employees", label: "Karyawan" },
-  { href: "/conversations", label: "Log Percakapan" },
-  { href: "/sessions", label: "Sesi Aktif" },
-  { href: "/chat", label: "Uji Chat" },
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { cx } from "@/components/ui";
+
+function Icon({ d, filled }: { d: string; filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-[1.125rem] w-[1.125rem] shrink-0"
+      aria-hidden
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+type Item = { href: string; label: string; icon: ReactNode };
+
+/** Dikelompokkan menurut pekerjaan, bukan menurut urutan tabel dibuat. */
+const GROUPS: { title: string; items: Item[] }[] = [
+  {
+    title: "Percakapan",
+    items: [
+      { href: "/agents", label: "Agent", icon: <Icon d="M12 3 4 7v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V7l-8-4Z" /> },
+      { href: "/broadcast", label: "Broadcast", icon: <Icon d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Zm13.5-3a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14" /> },
+      { href: "/chat", label: "Uji Chat", icon: <Icon d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /> },
+    ],
+  },
+  {
+    title: "Isi & Orang",
+    items: [
+      { href: "/documents", label: "Dokumen", icon: <Icon d="M14 3v5h5M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /> },
+      { href: "/employees", label: "Karyawan", icon: <Icon d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm11 9v-1a4 4 0 0 0-3-3.9M16 4.1a4 4 0 0 1 0 7.8" /> },
+    ],
+  },
+  {
+    title: "Pemantauan",
+    items: [
+      { href: "/conversations", label: "Log Percakapan", icon: <Icon d="M8 7h8M8 11h5M4 19V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-4 3Z" /> },
+      { href: "/sessions", label: "Sesi Aktif", icon: <Icon d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> },
+    ],
+  },
 ];
 
 export function Sidebar() {
+  const pathname = usePathname();
+
   return (
-    <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
-      <div className="px-5 py-5">
-        <span className="text-lg font-semibold text-slate-900">Integreta</span>
-        <p className="text-xs text-slate-500">Dashboard Admin</p>
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-surface">
+      <div className="flex items-center gap-2.5 px-5 py-5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-fg">
+          I
+        </span>
+        <div className="leading-tight">
+          <p className="text-sm font-semibold text-fg">Integreta</p>
+          <p className="text-xs text-fg-subtle">Dashboard Admin</p>
+        </div>
       </div>
-      <nav className="flex flex-1 flex-col gap-1 px-3">
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            {link.label}
-          </Link>
+
+      <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
+        {GROUPS.map((group) => (
+          <div key={group.title} className="flex flex-col gap-0.5">
+            <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">
+              {group.title}
+            </p>
+            {group.items.map((item) => {
+              // Halaman detail agent harus ikut menyorot "Agent", kalau tidak
+              // orang kehilangan jejak posisinya begitu masuk ke editor.
+              const active =
+                pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cx(
+                    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary-subtle text-primary-subtle-fg"
+                      : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                  )}
+                >
+                  {item.icon}
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
         ))}
       </nav>
     </aside>
