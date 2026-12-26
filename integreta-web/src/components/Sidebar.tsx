@@ -50,8 +50,22 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
 ];
 
-export function Sidebar() {
+/** Hanya tergambar untuk superuser.
+ *
+ * Menyembunyikan menu BUKAN keamanan - pengguna perusahaan yang memanggil
+ * /api/tenants langsung dari konsol browser tetap dapat 403, dari backend,
+ * karena require_superuser di sana yang menegakkannya. Ini soal tidak
+ * menawarkan pintu yang akan terkunci. */
+const KHUSUS_SUPERUSER: { title: string; items: Item[] } = {
+  title: "Administrasi",
+  items: [
+    { href: "/tenants", label: "Tenant", icon: <Icon d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" /> },
+  ],
+};
+
+export function Sidebar({ superuser = false }: { superuser?: boolean }) {
   const pathname = usePathname();
+  const groups = superuser ? [KHUSUS_SUPERUSER, ...GROUPS] : GROUPS;
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-surface">
@@ -66,7 +80,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
-        {GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.title} className="flex flex-col gap-0.5">
             <p className="px-3 pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">
               {group.title}

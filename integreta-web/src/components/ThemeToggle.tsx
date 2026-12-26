@@ -71,7 +71,6 @@ export function ThemeToggle() {
     const stored = (localStorage.getItem(STORAGE_KEY) as Theme | null) ?? "system";
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only store on mount
     setTheme(stored);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only store on mount
     setReady(true);
 
     // Kalau pilihannya "ikuti sistem", ikut berubah saat sistemnya berubah.

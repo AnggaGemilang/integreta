@@ -54,8 +54,14 @@ export function FlowBuilder({
 
   // Satu arah saja: kanvas -> induk. Menyinkronkan balik dari prop akan
   // menimpa posisi node tepat saat seseorang sedang menyeretnya.
+  // Ref-nya diperbarui di dalam effect, bukan saat render. Menulis
+  // emit.current langsung di badan komponen adalah efek samping saat render,
+  // dan React boleh menjalankan render dua kali atau membuangnya sama sekali -
+  // jadi yang terbaca nanti belum tentu callback yang terakhir.
   const emit = useRef(onChange);
-  emit.current = onChange;
+  useEffect(() => {
+    emit.current = onChange;
+  });
   useEffect(() => {
     emit.current(toConfig(nodes, start));
   }, [nodes, start]);

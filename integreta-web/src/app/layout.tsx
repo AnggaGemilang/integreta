@@ -4,6 +4,9 @@ import "./globals.css";
 import { Sidebar } from "@/components/Sidebar";
 import { BackendStatus } from "@/components/BackendStatus";
 import { THEME_BOOTSTRAP, ThemeToggle } from "@/components/ThemeToggle";
+import { TenantSwitcher } from "@/components/TenantSwitcher";
+import { UserMenu } from "@/components/UserMenu";
+import { isSuperuser, readSession, tenantOf } from "@/lib/session";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,7 +23,13 @@ export const metadata: Metadata = {
   description: "Dashboard admin untuk Integreta Company Regulations",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Sesi dibaca DI SINI, di server, lalu dioper ke bawah sebagai props.
+  // Kedelapan halaman di bawah semuanya client component dan tidak bisa
+  // membaca cookie httpOnly - dan memang tidak boleh: peran yang dikirim ke
+  // browser adalah bahan menggambar menu, bukan bahan keputusan.
+  const sesi = await readSession();
+
   return (
     <html
       lang="id"
@@ -37,18 +46,32 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body className="min-h-full bg-bg text-fg">
-        <div className="flex h-screen">
-          <Sidebar />
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <header className="flex items-center justify-end gap-3 border-b border-border bg-surface px-6 py-3">
-              <BackendStatus />
-              <ThemeToggle />
-            </header>
-            <main className="flex-1 overflow-y-auto">
-              <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 lg:p-8">{children}</div>
-            </main>
+        {sesi === null ? (
+          // Belum login: halaman login saja, tanpa kerangka dashboard. Tidak
+          // perlu route group terpisah karena proxy.ts sudah memastikan
+          // /login adalah satu-satunya halaman yang bisa sampai ke sini
+          // tanpa sesi.
+          children
+        ) : (
+          <div className="flex h-screen">
+            <Sidebar superuser={isSuperuser(sesi)} />
+            <div className="flex flex-1 flex-col overflow-hidden">
+              <header className="flex items-center justify-end gap-3 border-b border-border bg-surface px-6 py-3">
+                {isSuperuser(sesi) && <TenantSwitcher aktif={tenantOf(sesi)} />}
+                <BackendStatus />
+                <ThemeToggle />
+                <UserMenu
+                  username={sesi.username}
+                  peran={isSuperuser(sesi) ? "superuser" : "perusahaan"}
+                  tenant={tenantOf(sesi)}
+                />
+              </header>
+              <main className="flex-1 overflow-y-auto">
+                <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 lg:p-8">{children}</div>
+              </main>
+            </div>
           </div>
-        </div>
+        )}
       </body>
     </html>
   );
