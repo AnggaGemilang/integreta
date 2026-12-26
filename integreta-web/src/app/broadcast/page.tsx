@@ -7,7 +7,32 @@ import type {
   BroadcastPreview,
   RecipientOut,
   RegisteredNumberOut,
+  RegisteredNumberPage,
 } from "@/lib/types";
+
+/** Backend memaginasi /registered-numbers (lihat employees/page.tsx - tenant
+ * bisa punya 500-1000 karyawan), tapi daftar pilih penerima di sini memang
+ * butuh SEMUANYA sekaligus - tidak ada versi "pilih dari sebagian" yang masuk
+ * akal untuk broadcast. Jadi diambil per 200 (batas maksimum API) sampai
+ * habis, bukan satu payload raksasa sekaligus atau diam-diam terpotong di
+ * baris ke-50 (default limit) tanpa orangnya sadar sisanya tidak ikut
+ * terkirim. */
+async function fetchAllActiveNumbers(): Promise<RegisteredNumberOut[]> {
+  const items: RegisteredNumberOut[] = [];
+  let offset = 0;
+  for (;;) {
+    const res = await fetch(
+      `/api/registered-numbers?include_inactive=false&limit=200&offset=${offset}`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) throw new Error("Gagal memuat data broadcast");
+    const page = (await res.json()) as RegisteredNumberPage;
+    items.push(...page.items);
+    offset += page.items.length;
+    if (page.items.length === 0 || offset >= page.total) break;
+  }
+  return items;
+}
 
 async function problemsFrom(res: Response): Promise<string[]> {
   const payload = (await res.json().catch(() => null)) as { detail?: unknown } | null;
@@ -45,13 +70,13 @@ export default function BroadcastPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [n, a, h] = await Promise.all([
-        fetch("/api/registered-numbers?include_inactive=false", { cache: "no-store" }),
+      const [numberRows, a, h] = await Promise.all([
+        fetchAllActiveNumbers(),
         fetch("/api/agents", { cache: "no-store" }),
         fetch("/api/broadcasts?limit=20", { cache: "no-store" }),
       ]);
-      if (!n.ok || !a.ok || !h.ok) throw new Error("Gagal memuat data broadcast");
-      setNumbers((await n.json()) as RegisteredNumberOut[]);
+      if (!a.ok || !h.ok) throw new Error("Gagal memuat data broadcast");
+      setNumbers(numberRows);
       const agentRows = (await a.json()) as AgentOut[];
       setAgents(agentRows.filter((x) => x.enabled && x.current_version !== null));
       setHistory((await h.json()) as BroadcastOut[]);
@@ -279,7 +304,7 @@ export default function BroadcastPage() {
               <th className="px-4 py-2">Nomor</th>
               <th className="px-4 py-2">Nama</th>
               <th className="px-4 py-2">Departemen</th>
-              <th className="px-4 py-2">Angkatan</th>
+              <th className="px-4 py-2">Jabatan</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -310,7 +335,7 @@ export default function BroadcastPage() {
                 <td className="px-4 py-2 font-mono text-fg">{n.phone_number}</td>
                 <td className="px-4 py-2 text-fg">{n.name ?? "-"}</td>
                 <td className="px-4 py-2 text-fg-muted">{n.department ?? "-"}</td>
-                <td className="px-4 py-2 text-fg-muted">{n.cohort ?? "-"}</td>
+                <td className="px-4 py-2 text-fg-muted">{n.position ?? "-"}</td>
               </tr>
             ))}
           </tbody>

@@ -60,15 +60,17 @@ class TestAuth:
 class TestRegisteredNumbers:
     def test_the_listing_carries_the_employee_columns(self, client, install_container):
         install_container(employees=SimpleNamespace(
-            list_registered_numbers=lambda include_inactive: [{
+            list_registered_numbers=lambda include_inactive, limit, offset: [{
                 "phone_number": "6281234567890", "name": "Budi", "employee_id": "E-1",
-                "department": "HR", "cohort": "2026-A", "area": "Bandung",
+                "department": "HR", "position": "Staff", "area": "Bandung",
                 "is_active": True, "created_at": "2026-12-25T00:00:00Z",
             }],
+            count_registered_numbers=lambda include_inactive: 1,
         ))
         data = client.get("/registered-numbers", headers=ADMIN).json()
-        assert data[0]["department"] == "HR"
-        assert data[0]["is_active"] is True
+        assert data["total"] == 1
+        assert data["items"][0]["department"] == "HR"
+        assert data["items"][0]["is_active"] is True
 
     def test_patch_sends_only_the_fields_given(self, client, install_container):
         captured = {}
@@ -77,7 +79,7 @@ class TestRegisteredNumbers:
             captured["changes"] = changes
             return {
                 "phone_number": phone, "name": None, "employee_id": None,
-                "department": "IT", "cohort": None, "area": None,
+                "department": "IT", "position": None, "area": None,
                 "is_active": True, "created_at": "2026-12-25T00:00:00Z",
             }
 

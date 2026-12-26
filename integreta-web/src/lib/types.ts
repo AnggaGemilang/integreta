@@ -27,9 +27,12 @@ export type ChatAskResponse = {
 export type RegisteredNumberOut = {
   phone_number: string;
   name: string | null;
+  /** Dilabeli "NIK" di UI (employees/page.tsx) - nama kolomnya tetap
+   * employee_id, sama seperti di database, supaya rename ini murni soal
+   * tampilan dan tidak perlu migrasi. */
   employee_id: string | null;
   department: string | null;
-  cohort: string | null;
+  position: string | null;
   area: string | null;
   is_active: boolean;
   created_at: string;
@@ -40,12 +43,26 @@ export type RegisteredNumberIn = {
   name?: string | null;
   employee_id?: string | null;
   department?: string | null;
-  cohort?: string | null;
+  position?: string | null;
   area?: string | null;
   is_active?: boolean;
 };
 
 export type RegisteredNumberUpdate = Partial<Omit<RegisteredNumberIn, "phone_number">>;
+
+export type RegisteredNumberPage = {
+  items: RegisteredNumberOut[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type EmployeeImportRowError = { row: number; message: string };
+
+export type EmployeeImportResult = {
+  imported: number;
+  errors: EmployeeImportRowError[];
+};
 
 export type ConversationLogOut = {
   id: number;

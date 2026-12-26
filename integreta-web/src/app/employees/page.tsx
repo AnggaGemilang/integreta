@@ -1,10 +1,22 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import type { RegisteredNumberOut, RegisteredNumberUpdate } from "@/lib/types";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import type {
+  EmployeeImportResult,
+  RegisteredNumberOut,
+  RegisteredNumberPage,
+  RegisteredNumberUpdate,
+} from "@/lib/types";
 
 const PHONE_HELP =
   "Format internasional, mis. 6283195008217. Nomor pengirim dari WhatsApp selalu internasional - awalan 0 tidak akan pernah cocok dan orangnya selalu dibalas \"nomor tidak terdaftar\".";
+
+// 500-1000 karyawan per tenant bukan hal aneh (lihat diskusi fitur impor
+// Excel di bawah) - memuat semuanya sekaligus di setiap pembukaan halaman
+// membuat waktu muat berbanding lurus dengan jumlah karyawan, padahal yang
+// terlihat di layar cuma satu halaman tabel. 25 baris pas di satu layar
+// tanpa scroll berlebihan.
+const PAGE_SIZE = 25;
 
 function validatePhone(phone: string): string | null {
   if (!/^\d+$/.test(phone)) return "Hanya boleh angka, tanpa spasi, +, atau tanda baca.";
@@ -23,7 +35,7 @@ type EditState = {
   name: string;
   employee_id: string;
   department: string;
-  cohort: string;
+  position: string;
   area: string;
 };
 
@@ -32,13 +44,14 @@ function toEditState(row: RegisteredNumberOut): EditState {
     name: row.name ?? "",
     employee_id: row.employee_id ?? "",
     department: row.department ?? "",
-    cohort: row.cohort ?? "",
+    position: row.position ?? "",
     area: row.area ?? "",
   };
 }
 
 export default function EmployeesPage() {
-  const [rows, setRows] = useState<RegisteredNumberOut[] | null>(null);
+  const [page, setPage] = useState<RegisteredNumberPage | null>(null);
+  const [offset, setOffset] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busyPhone, setBusyPhone] = useState<string | null>(null);
   const [editingPhone, setEditingPhone] = useState<string | null>(null);
@@ -48,27 +61,35 @@ export default function EmployeesPage() {
   const [formName, setFormName] = useState("");
   const [formEmployeeId, setFormEmployeeId] = useState("");
   const [formDepartment, setFormDepartment] = useState("");
-  const [formCohort, setFormCohort] = useState("");
+  const [formPosition, setFormPosition] = useState("");
   const [formArea, setFormArea] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<EmployeeImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await fetch("/api/registered-numbers?include_inactive=true", {
-        cache: "no-store",
+      const params = new URLSearchParams({
+        include_inactive: "true",
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
       });
+      const res = await fetch(`/api/registered-numbers?${params}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`Gagal memuat daftar karyawan (${res.status})`);
-      setRows((await res.json()) as RegisteredNumberOut[]);
+      setPage((await res.json()) as RegisteredNumberPage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat daftar karyawan");
-      setRows([]);
+      setPage({ items: [], total: 0, limit: PAGE_SIZE, offset: 0 });
     }
-  }, []);
+  }, [offset]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch on mount/page change
     void load();
   }, [load]);
 
@@ -92,7 +113,7 @@ export default function EmployeesPage() {
           name: formName || null,
           employee_id: formEmployeeId || null,
           department: formDepartment || null,
-          cohort: formCohort || null,
+          position: formPosition || null,
           area: formArea || null,
         }),
       });
@@ -104,9 +125,13 @@ export default function EmployeesPage() {
       setFormName("");
       setFormEmployeeId("");
       setFormDepartment("");
-      setFormCohort("");
+      setFormPosition("");
       setFormArea("");
-      await load();
+      // Karyawan baru selalu masuk di halaman pertama (ORDER BY created_at
+      // DESC di backend) - kalau sedang di halaman lain, pindah ke sana,
+      // supaya yang baru ditambah langsung terlihat.
+      if (offset === 0) await load();
+      else setOffset(0);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Gagal menambah karyawan");
     } finally {
@@ -146,7 +171,7 @@ export default function EmployeesPage() {
       name: editState.name || null,
       employee_id: editState.employee_id || null,
       department: editState.department || null,
-      cohort: editState.cohort || null,
+      position: editState.position || null,
       area: editState.area || null,
     });
     setEditingPhone(null);
@@ -159,15 +184,101 @@ export default function EmployeesPage() {
     await patchNumber(row.phone_number, { is_active: !row.is_active });
   }
 
+  function pickImportFile() {
+    setImportError(null);
+    setImportResult(null);
+    fileInput.current?.click();
+  }
+
+  async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Dikosongkan SEGERA, bukan setelah unggahan selesai - supaya memilih
+    // berkas yang sama persis dua kali berturut-turut tetap memicu onChange
+    // (browser tidak menganggapnya "berubah" kalau value lama masih tersisa).
+    event.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    setImportError(null);
+    setImportResult(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/registered-numbers/import", { method: "POST", body });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.detail ?? `Gagal mengimpor (${res.status})`);
+      }
+      const result = (await res.json()) as EmployeeImportResult;
+      setImportResult(result);
+      if (result.imported > 0) {
+        setOffset(0);
+        await load();
+      }
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Gagal mengimpor berkas");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  const rows = page?.items ?? null;
+  const total = page?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Karyawan</h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-          Nomor WhatsApp yang boleh memakai bot. Nonaktifkan, jangan hapus -
-          riwayat percakapan dan attempt lesson masih merujuk orang tersebut.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Karyawan</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+            Nomor WhatsApp yang boleh memakai bot. Nonaktifkan, jangan hapus -
+            riwayat percakapan dan attempt lesson masih merujuk orang tersebut.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".xlsx,.xlsm"
+            className="hidden"
+            onChange={(e) => void handleImportFile(e)}
+          />
+          <button
+            type="button"
+            onClick={pickImportFile}
+            disabled={importing}
+            className="rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-fg hover:bg-bg-subtle disabled:opacity-50"
+          >
+            {importing ? "Mengimpor..." : "Impor dari Excel"}
+          </button>
+          <p className="max-w-[16rem] text-right text-xs text-fg-subtle">
+            Kolom: Nomor WhatsApp, Nama, NIK, Departemen, Jabatan, Area.
+          </p>
+        </div>
       </div>
+
+      {importError && (
+        <p className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-danger-fg">{importError}</p>
+      )}
+      {importResult && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
+          <p className="text-sm font-medium text-fg">
+            {importResult.imported} karyawan berhasil diimpor
+            {importResult.errors.length > 0 && `, ${importResult.errors.length} baris gagal`}.
+          </p>
+          {importResult.errors.length > 0 && (
+            <ul className="flex flex-col gap-1 text-xs text-danger-fg">
+              {importResult.errors.map((e) => (
+                <li key={e.row}>
+                  Baris {e.row}: {e.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <form
         onSubmit={handleAdd}
@@ -199,7 +310,7 @@ export default function EmployeesPage() {
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="employeeId" className="text-xs font-medium text-fg-muted">
-              ID Karyawan
+              NIK
             </label>
             <input
               id="employeeId"
@@ -220,14 +331,14 @@ export default function EmployeesPage() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="cohort" className="text-xs font-medium text-fg-muted">
-              Cohort
+            <label htmlFor="position" className="text-xs font-medium text-fg-muted">
+              Jabatan
             </label>
             <input
-              id="cohort"
-              value={formCohort}
-              onChange={(e) => setFormCohort(e.target.value)}
-              className="w-28 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
+              id="position"
+              value={formPosition}
+              onChange={(e) => setFormPosition(e.target.value)}
+              className="w-32 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle focus:border-primary focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -265,9 +376,9 @@ export default function EmployeesPage() {
             <tr>
               <th className="px-4 py-2 font-medium">Nomor</th>
               <th className="px-4 py-2 font-medium">Nama</th>
-              <th className="px-4 py-2 font-medium">ID</th>
+              <th className="px-4 py-2 font-medium">NIK</th>
               <th className="px-4 py-2 font-medium">Departemen</th>
-              <th className="px-4 py-2 font-medium">Cohort</th>
+              <th className="px-4 py-2 font-medium">Jabatan</th>
               <th className="px-4 py-2 font-medium">Area</th>
               <th className="px-4 py-2 font-medium">Status</th>
               <th className="px-4 py-2 font-medium">Terdaftar</th>
@@ -328,9 +439,9 @@ export default function EmployeesPage() {
                       </td>
                       <td className="px-2 py-1">
                         <input
-                          value={editState.cohort}
+                          value={editState.position}
                           onChange={(e) =>
-                            setEditState({ ...editState, cohort: e.target.value })
+                            setEditState({ ...editState, position: e.target.value })
                           }
                           className="w-24 rounded border border-border px-2 py-1 text-sm"
                         />
@@ -350,7 +461,7 @@ export default function EmployeesPage() {
                       <td className="px-4 py-2 text-fg">{row.name || "-"}</td>
                       <td className="px-4 py-2 text-fg">{row.employee_id || "-"}</td>
                       <td className="px-4 py-2 text-fg">{row.department || "-"}</td>
-                      <td className="px-4 py-2 text-fg">{row.cohort || "-"}</td>
+                      <td className="px-4 py-2 text-fg">{row.position || "-"}</td>
                       <td className="px-4 py-2 text-fg">{row.area || "-"}</td>
                     </>
                   )}
@@ -409,6 +520,28 @@ export default function EmployeesPage() {
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-fg-muted">
+        <span>
+          Halaman {currentPage} dari {totalPages} - total {total} karyawan
+        </span>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            disabled={offset === 0}
+            className="rounded-md border border-border px-3 py-1.5 font-medium disabled:opacity-40"
+          >
+            Sebelumnya
+          </button>
+          <button
+            onClick={() => setOffset(offset + PAGE_SIZE)}
+            disabled={offset + PAGE_SIZE >= total}
+            className="rounded-md border border-border px-3 py-1.5 font-medium disabled:opacity-40"
+          >
+            Berikutnya
+          </button>
+        </div>
       </div>
     </div>
   );
