@@ -23,6 +23,8 @@ Set the active level with LOG_LEVEL in .env (default INFO; use "DEBUG" or
 
 import logging
 
+import app.core  # noqa: F401  registers the TRACE level name, needed before basicConfig()
+
 # Third-party libraries that are noisy at DEBUG (HTTP wire-protocol detail and
 # the like) are turned down to WARNING, so LOG_LEVEL=DEBUG stays focused on our
 # own application logs. At TRACE, everything is left as it is.

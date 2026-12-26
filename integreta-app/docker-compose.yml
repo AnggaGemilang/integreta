@@ -36,9 +36,28 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: .
+    container_name: integreta-api
+    restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   worker:
     build: .
-    # TIDAK pakai container_name tetap (beda dari postgres/redis) - supaya bisa
+    # TIDAK pakai container_name tetap (beda dari postgres/redis/api) - supaya bisa
     # di-scale jadi banyak instance paralel: docker compose up -d --scale worker=N
     restart: unless-stopped
     env_file:
