@@ -27,21 +27,29 @@ logger = logging.getLogger(__name__)
 
 QUEUE_NAME = "messages"
 
+#: Blasts live on their own queue, and the worker takes it SECOND.
+#: RQ drains queues in the order given, so a blast to 500 numbers - paced at
+#: more than a second each - can never put itself in front of somebody waiting
+#: for an answer to the question they just asked.
+BROADCAST_QUEUE_NAME = "broadcasts"
+
+QUEUE_ORDER = [QUEUE_NAME, BROADCAST_QUEUE_NAME]
+
 
 def main() -> None:
     settings = get_settings()
     setup_logging(settings.log_level)
     conn = Redis.from_url(settings.redis_url)
-    # The DB number and queue name are logged because this is where a
+    # The DB number and queue names are logged because this is where a
     # mismatch is easiest to introduce: the worker listening on a different
     # queue or database than the API, messages piling up with nobody working
     # them, and no error on either side.
     logger.info(
-        "Worker starting | queue='%s' | redis_db=%s",
-        QUEUE_NAME, conn.connection_pool.connection_kwargs.get("db", 0),
+        "Worker starting | queues=%s | redis_db=%s",
+        QUEUE_ORDER, conn.connection_pool.connection_kwargs.get("db", 0),
     )
-    queue = Queue(QUEUE_NAME, connection=conn)
-    worker = SimpleWorker([queue], connection=conn)
+    queues = [Queue(name, connection=conn) for name in QUEUE_ORDER]
+    worker = SimpleWorker(queues, connection=conn)
     worker.work()
 
 

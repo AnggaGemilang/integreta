@@ -34,6 +34,7 @@ from app.adapter.llm import voyage_client
 from app.adapter.llm.openrouter_client import LlmConfig, OpenRouterClient
 from app.adapter.postgres import tenant_repository
 from app.adapter.postgres.agent_repository import AgentRepository
+from app.adapter.postgres.broadcast_repository import BroadcastRepository
 from app.adapter.postgres.employee_repository import EmployeeRepository
 from app.adapter.postgres.export_repository import ExportRepository
 from app.adapter.postgres.hr_session_repository import HrSessionRepository
@@ -95,6 +96,7 @@ class Container:
     whatsapp: WhatsAppProvider
 
     agents: AgentCatalog
+    broadcasts: BroadcastRepository
     employees: EmployeeDirectory
     sessions: SessionStore
     conversations: ConversationLog
@@ -162,6 +164,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
     )
 
     agents = AgentRepository(tenant.id)
+    broadcasts = BroadcastRepository(tenant.id)
     employees = EmployeeRepository(tenant.id)
     attempts = LessonRepository(tenant.id)
     hr_log = HrSessionRepository(tenant.id)
@@ -249,6 +252,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
         ),
         whatsapp=build_provider(whatsapp_config(tenant, settings)),
         agents=agents,
+        broadcasts=broadcasts,
         employees=employees,
         sessions=sessions,
         conversations=conversations,

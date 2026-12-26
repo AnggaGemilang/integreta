@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.adapter.rest.routes import agents, chat, conversations, documents, health, registered_numbers, sessions, webhook
+from app.adapter.rest.routes import agents, broadcasts, chat, conversations, documents, health, registered_numbers, sessions, webhook
 from app.infra.config import get_settings
 from app.infra.logging_config import setup_logging
 
@@ -24,6 +24,7 @@ if _cors_origins:
 
 app.include_router(health.router)
 app.include_router(agents.router)
+app.include_router(broadcasts.router)
 app.include_router(webhook.router)
 app.include_router(documents.router)
 app.include_router(chat.router)

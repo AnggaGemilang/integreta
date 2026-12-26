@@ -95,6 +95,23 @@ class AgentRepository:
                 ).fetchone()
             )
 
+    def by_slug_or_id(self, agent_id: int) -> AgentRef | None:
+        """An enabled agent by its id.
+
+        A broadcast stores agent_id rather than a slug, because the slug is the
+        one thing an admin could in principle rename out from under a queued
+        job."""
+        pool = get_pool()
+        with pool.connection() as conn:
+            return _ref(
+                conn.execute(
+                    f"SELECT {_REF_SELECT} FROM agents "
+                    f"WHERE tenant_id = %s AND id = %s AND enabled "
+                    f"AND current_version IS NOT NULL",
+                    (self._tenant_id, agent_id),
+                ).fetchone()
+            )
+
     def default_agent(self) -> AgentRef | None:
         """The agent that greets a message matching no trigger.
 
