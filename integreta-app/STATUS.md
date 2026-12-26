@@ -84,11 +84,9 @@ bahasa Indonesia dengan alasan yang sama - dibaca tim, bukan dijalankan mesin.
 
 ## Berikutnya
 
-1. **Lesson 2 (ADAPTIF)** belum ada. Mengetik `ADAPTIF` dibalas terus terang
-   "belum tersedia", bukan didiamkan. Mesinnya sudah mendukung `free_text`,
-   yang belum ada: penilaian jawaban bebas oleh LLM dan kontennya.
-2. **Dashboard `integreta-web`** dikerjakan di sesi lain. Kontrak `/chat/ask`
-   sudah diperbarui di `IMPLEMENTATION_PLAN.md`.
+_(Daftar ini dari 25 Des dan sudah terlampaui: Lesson 2 sekarang ada dan
+jalan, dan dashboard-nya sudah punya halaman agent dan broadcast. Yang masih
+terbuka ada di bagian paling atas berkas ini.)_
 
 ## Cara kerja mode (hasil penyambungan 25 Des)
 
