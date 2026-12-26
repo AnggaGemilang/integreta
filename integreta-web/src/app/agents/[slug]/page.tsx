@@ -172,6 +172,16 @@ export default function AgentDetailPage({ params }: { params: Promise<{ slug: st
         </p>
       </div>
 
+      {agent.current_version === null && (
+        <div className="rounded-md border border-slate-900 bg-slate-900 px-4 py-3 text-sm text-white">
+          <strong>Agent ini belum punya alur.</strong> Isi kotak &ldquo;Alur&rdquo; di
+          bawah - tekan <em>Isi dengan contoh</em> untuk mendapat kerangka yang bisa
+          langsung diubah - lalu tekan <em>Terbitkan versi baru</em>. Setelah itu agent
+          bisa diaktifkan, dan karyawan yang mengetik{" "}
+          <span className="font-mono">{agent.trigger_text}</span> akan masuk ke alurnya.
+        </div>
+      )}
+
       {agent.in_progress > 0 && (
         <div className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <strong>{agent.in_progress} orang</strong> sedang berada di tengah alur ini.

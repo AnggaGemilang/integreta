@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { AgentKind, AgentOut } from "@/lib/types";
 
@@ -16,6 +17,7 @@ async function problemsFrom(res: Response): Promise<string[]> {
 }
 
 export default function AgentsPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<AgentOut[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busySlug, setBusySlug] = useState<string | null>(null);
@@ -63,10 +65,11 @@ export default function AgentsPage() {
         setFormProblems(await problemsFrom(res));
         return;
       }
-      setFormSlug("");
-      setFormName("");
-      setFormTrigger("");
-      await load();
+      // Langsung ke editor alurnya. Agent tanpa alur belum bisa apa-apa, dan
+      // membiarkan orang kembali ke daftar berarti membiarkan mereka menebak
+      // langkah berikutnya - yang memang sempat terjadi.
+      const created = (await res.json()) as AgentOut;
+      router.push(`/agents/${created.slug}`);
     } finally {
       setAdding(false);
     }
@@ -240,14 +243,31 @@ export default function AgentsPage() {
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-2 text-right">
-                  <button
-                    onClick={() => void toggleEnabled(agent)}
-                    disabled={busySlug === agent.slug}
-                    className="text-sm font-medium text-slate-700 hover:underline disabled:opacity-50"
-                  >
-                    {agent.enabled ? "Nonaktifkan" : "Aktifkan"}
-                  </button>
+                <td className="px-4 py-2">
+                  <div className="flex items-center justify-end gap-3">
+                    <Link
+                      href={`/agents/${agent.slug}`}
+                      className={
+                        agent.current_version === null
+                          ? "rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+                          : "text-sm font-medium text-slate-700 hover:underline"
+                      }
+                    >
+                      {agent.current_version === null ? "Atur alur" : "Ubah alur"}
+                    </Link>
+                    <button
+                      onClick={() => void toggleEnabled(agent)}
+                      disabled={busySlug === agent.slug || agent.current_version === null}
+                      title={
+                        agent.current_version === null
+                          ? "Atur alurnya dulu - agent aktif tanpa alur akan cocok dengan pemicunya lalu diam"
+                          : undefined
+                      }
+                      className="text-sm font-medium text-slate-700 hover:underline disabled:opacity-40"
+                    >
+                      {agent.enabled ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
