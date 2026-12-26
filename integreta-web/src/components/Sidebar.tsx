@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 const links = [
+  { href: "/agents", label: "Agent" },
+  { href: "/broadcast", label: "Broadcast" },
   { href: "/documents", label: "Dokumen" },
   { href: "/employees", label: "Karyawan" },
   { href: "/conversations", label: "Log Percakapan" },

@@ -73,3 +73,69 @@ export type SessionSummary = {
   turn_count: number;
   ttl_seconds: number;
 };
+
+// --- Agent ------------------------------------------------------------------
+
+export type AgentKind = "rag" | "script";
+
+export interface AgentOut {
+  agent_id: number;
+  slug: string;
+  name: string;
+  kind: AgentKind;
+  trigger_text: string;
+  trigger_norm: string;
+  day: number | null;
+  enabled: boolean;
+  current_version: number | null;
+  blast_template_name: string | null;
+  blast_template_language: string;
+  /** How many people are standing inside this flow right now. */
+  in_progress: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublishOut {
+  agent_id: number;
+  version: number;
+  /** They finish on the version they started - this is who will not see the change. */
+  in_progress_at_publish: number;
+}
+
+// --- Broadcast --------------------------------------------------------------
+
+export interface BroadcastCounts {
+  total: number;
+  pending: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface BroadcastOut {
+  id: number;
+  kind: "text" | "agent";
+  agent_id: number | null;
+  message: string | null;
+  status: "queued" | "running" | "done" | "failed";
+  created_by: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  counts: BroadcastCounts;
+}
+
+export interface BroadcastPreview {
+  total: number;
+  will_send: number;
+  inactive: string[];
+  in_another_flow: string[];
+}
+
+export interface RecipientOut {
+  phone_number: string;
+  status: "pending" | "sent" | "failed" | "skipped";
+  detail: string | null;
+  sent_at: string | null;
+}

@@ -1,0 +1,404 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type {
+  AgentOut,
+  BroadcastOut,
+  BroadcastPreview,
+  RecipientOut,
+  RegisteredNumberOut,
+} from "@/lib/types";
+
+async function problemsFrom(res: Response): Promise<string[]> {
+  const payload = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+  const detail = payload?.detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) =>
+      typeof d === "string" ? d : ((d as { msg?: string }).msg ?? JSON.stringify(d)),
+    );
+  }
+  if (typeof detail === "string") return [detail];
+  return [`Permintaan ditolak (${res.status})`];
+}
+
+function when(iso: string | null) {
+  return iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" }) : "-";
+}
+
+export default function BroadcastPage() {
+  const [numbers, setNumbers] = useState<RegisteredNumberOut[] | null>(null);
+  const [agents, setAgents] = useState<AgentOut[]>([]);
+  const [history, setHistory] = useState<BroadcastOut[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [kind, setKind] = useState<"agent" | "text">("agent");
+  const [agentSlug, setAgentSlug] = useState("");
+  const [message, setMessage] = useState("");
+
+  const [preview, setPreview] = useState<BroadcastPreview | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [recipients, setRecipients] = useState<RecipientOut[]>([]);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const [n, a, h] = await Promise.all([
+        fetch("/api/registered-numbers?include_inactive=false", { cache: "no-store" }),
+        fetch("/api/agents", { cache: "no-store" }),
+        fetch("/api/broadcasts?limit=20", { cache: "no-store" }),
+      ]);
+      if (!n.ok || !a.ok || !h.ok) throw new Error("Gagal memuat data broadcast");
+      setNumbers((await n.json()) as RegisteredNumberOut[]);
+      const agentRows = (await a.json()) as AgentOut[];
+      setAgents(agentRows.filter((x) => x.enabled && x.current_version !== null));
+      setHistory((await h.json()) as BroadcastOut[]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat data broadcast");
+      setNumbers([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch on mount
+    void load();
+  }, [load]);
+
+  function toggle(phone: string) {
+    setPreview(null);
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(phone)) next.delete(phone);
+      else next.add(phone);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    setPreview(null);
+    setSelected((current) =>
+      current.size === (numbers?.length ?? 0)
+        ? new Set()
+        : new Set((numbers ?? []).map((n) => n.phone_number)),
+    );
+  }
+
+  function body() {
+    return {
+      kind,
+      agent_slug: kind === "agent" ? agentSlug : undefined,
+      message: kind === "text" ? message : undefined,
+      recipients: [...selected],
+      created_by: "dashboard",
+    };
+  }
+
+  async function runPreview() {
+    setProblems([]);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/broadcasts/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body()),
+      });
+      if (!res.ok) {
+        setProblems(await problemsFrom(res));
+        return;
+      }
+      setPreview((await res.json()) as BroadcastPreview);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    setProblems([]);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/broadcasts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body()),
+      });
+      if (!res.ok) {
+        setProblems(await problemsFrom(res));
+        return;
+      }
+      setSelected(new Set());
+      setPreview(null);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openRecipients(id: number) {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    const res = await fetch(`/api/broadcasts/${id}/recipients`, { cache: "no-store" });
+    setRecipients(res.ok ? ((await res.json()) as RecipientOut[]) : []);
+    setOpenId(id);
+  }
+
+  const canSend = selected.size > 0 && (kind === "text" ? message.trim() !== "" : agentSlug !== "");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-xl font-semibold text-slate-900">Broadcast</h1>
+        <p className="text-sm text-slate-500">
+          Memulai alur dari sisi kita, menggantikan pesan pemicu yang biasanya diketik
+          karyawan. Penerima langsung menerima pesan intro agent, lalu tinggal membalas
+          seperti biasa. Pengiriman diberi jeda - jangan tutup halaman ini kalau ingin
+          melihat kemajuannya, tapi prosesnya tetap jalan di latar.
+        </p>
+      </div>
+
+      {error && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+
+      <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="kind" className="text-xs font-medium text-slate-600">
+              Kirim apa
+            </label>
+            <select
+              id="kind"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as "agent" | "text");
+                setPreview(null);
+              }}
+              className="w-52 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            >
+              <option value="agent">Mulai agent</option>
+              <option value="text">Pesan teks biasa</option>
+            </select>
+          </div>
+          {kind === "agent" ? (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="agent" className="text-xs font-medium text-slate-600">
+                Agent
+              </label>
+              <select
+                id="agent"
+                value={agentSlug}
+                onChange={(e) => setAgentSlug(e.target.value)}
+                className="w-72 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              >
+                <option value="">- pilih agent -</option>
+                {agents.map((a) => (
+                  <option key={a.slug} value={a.slug}>
+                    {a.name} ({a.trigger_text})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="flex flex-1 flex-col gap-1">
+              <label htmlFor="message" className="text-xs font-medium text-slate-600">
+                Pesan (format WhatsApp: *tebal*, _miring_)
+              </label>
+              <textarea
+                id="message"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                rows={3}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => void runPreview()}
+            disabled={busy || !canSend}
+            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            Pratinjau
+          </button>
+          <button
+            onClick={() => void send()}
+            disabled={busy || !canSend || preview === null}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            title={preview === null ? "Pratinjau dulu sebelum mengirim" : undefined}
+          >
+            {busy ? "Mengirim..." : `Kirim ke ${selected.size} nomor`}
+          </button>
+          <span className="text-xs text-slate-500">{selected.size} nomor dipilih</span>
+        </div>
+
+        {preview && (
+          <div className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">
+            <strong>{preview.will_send}</strong> dari {preview.total} nomor akan menerima.
+            {preview.inactive.length > 0 && (
+              <div className="text-amber-700">
+                {preview.inactive.length} dilewati karena nonaktif:{" "}
+                {preview.inactive.slice(0, 5).join(", ")}
+                {preview.inactive.length > 5 && " ..."}
+              </div>
+            )}
+            {preview.in_another_flow.length > 0 && (
+              <div className="text-amber-700">
+                {preview.in_another_flow.length} sedang di tengah alur lain dan dilewati
+                supaya kemajuannya tidak hilang:{" "}
+                {preview.in_another_flow.slice(0, 5).join(", ")}
+                {preview.in_another_flow.length > 5 && " ..."}
+              </div>
+            )}
+          </div>
+        )}
+
+        {problems.length > 0 && (
+          <ul className="flex list-inside list-disc flex-col gap-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="px-4 py-2">
+                <input
+                  type="checkbox"
+                  checked={numbers !== null && numbers.length > 0 && selected.size === numbers.length}
+                  onChange={toggleAll}
+                  aria-label="Pilih semua"
+                />
+              </th>
+              <th className="px-4 py-2">Nomor</th>
+              <th className="px-4 py-2">Nama</th>
+              <th className="px-4 py-2">Departemen</th>
+              <th className="px-4 py-2">Angkatan</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {numbers === null && (
+              <tr>
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  Memuat...
+                </td>
+              </tr>
+            )}
+            {numbers?.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  Belum ada nomor aktif.
+                </td>
+              </tr>
+            )}
+            {numbers?.map((n) => (
+              <tr key={n.phone_number}>
+                <td className="px-4 py-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(n.phone_number)}
+                    onChange={() => toggle(n.phone_number)}
+                    aria-label={`Pilih ${n.phone_number}`}
+                  />
+                </td>
+                <td className="px-4 py-2 font-mono text-slate-700">{n.phone_number}</td>
+                <td className="px-4 py-2 text-slate-700">{n.name ?? "-"}</td>
+                <td className="px-4 py-2 text-slate-600">{n.department ?? "-"}</td>
+                <td className="px-4 py-2 text-slate-600">{n.cohort ?? "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold text-slate-900">Riwayat</h2>
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-2">Waktu</th>
+                <th className="px-4 py-2">Jenis</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Hasil</th>
+                <th className="px-4 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {history.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                    Belum ada broadcast.
+                  </td>
+                </tr>
+              )}
+              {history.map((b) => (
+                <tr key={b.id}>
+                  <td className="px-4 py-2 text-slate-600">{when(b.created_at)}</td>
+                  <td className="px-4 py-2 text-slate-600">{b.kind}</td>
+                  <td className="px-4 py-2">
+                    <span
+                      className={
+                        b.status === "done"
+                          ? "rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700"
+                          : b.status === "failed"
+                            ? "rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700"
+                            : "rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700"
+                      }
+                    >
+                      {b.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2 text-slate-600">
+                    {b.counts.sent} terkirim
+                    {b.counts.skipped > 0 && `, ${b.counts.skipped} dilewati`}
+                    {b.counts.failed > 0 && `, ${b.counts.failed} gagal`}
+                    {b.counts.pending > 0 && `, ${b.counts.pending} menunggu`}
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <button
+                      onClick={() => void openRecipients(b.id)}
+                      className="text-sm font-medium text-slate-700 hover:underline"
+                    >
+                      {openId === b.id ? "Tutup" : "Rincian"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {openId !== null && (
+          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-2">Nomor</th>
+                  <th className="px-4 py-2">Status</th>
+                  <th className="px-4 py-2">Keterangan</th>
+                  <th className="px-4 py-2">Terkirim</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recipients.map((r) => (
+                  <tr key={r.phone_number}>
+                    <td className="px-4 py-2 font-mono text-slate-700">{r.phone_number}</td>
+                    <td className="px-4 py-2 text-slate-600">{r.status}</td>
+                    <td className="px-4 py-2 text-slate-500">{r.detail ?? "-"}</td>
+                    <td className="px-4 py-2 text-slate-600">{when(r.sent_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
