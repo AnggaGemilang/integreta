@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { t, type Locale } from "@/lib/i18n";
 
 function Icon({ d, filled }: { d: string; filled?: boolean }) {
   return (
@@ -24,35 +27,38 @@ function Icon({ d, filled }: { d: string; filled?: boolean }) {
 
 type Item = { href: string; label: string; icon: ReactNode };
 
-/** Dikelompokkan menurut pekerjaan, bukan menurut urutan tabel dibuat. */
-const GROUPS: { title: string; items: Item[] }[] = [
-  {
-    title: "Percakapan",
-    items: [
-      { href: "/agents", label: "Agent", icon: <Icon d="M12 3 4 7v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V7l-8-4Z" /> },
-      { href: "/broadcast", label: "Broadcast", icon: <Icon d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Zm13.5-3a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14" /> },
-      { href: "/chat", label: "Uji Chat", icon: <Icon d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /> },
-    ],
-  },
-  {
-    title: "Isi & Orang",
-    items: [
-      { href: "/documents", label: "Dokumen", icon: <Icon d="M14 3v5h5M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /> },
-      { href: "/employees", label: "Karyawan", icon: <Icon d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm11 9v-1a4 4 0 0 0-3-3.9M16 4.1a4 4 0 0 1 0 7.8" /> },
-    ],
-  },
-  {
-    title: "Pemantauan",
-    items: [
-      { href: "/conversations", label: "Log Percakapan", icon: <Icon d="M8 7h8M8 11h5M4 19V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-4 3Z" /> },
-      { href: "/sessions", label: "Sesi Aktif", icon: <Icon d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> },
-      // Status backend dulu nongkrong permanen di top bar; sekarang di sini,
-      // sebagai halaman tersendiri yang memang pemantauan - bukan sesuatu
-      // yang perlu terlihat sambil bekerja di halaman lain.
-      { href: "/settings", label: "Pengaturan", icon: <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-3a7.97 7.97 0 0 0-.2-1.8l2-1.5-2-3.4-2.3.9a8 8 0 0 0-3-1.8L14 2h-4l-.5 2.4a8 8 0 0 0-3 1.8l-2.3-.9-2 3.4 2 1.5a8 8 0 0 0 0 3.6l-2 1.5 2 3.4 2.3-.9a8 8 0 0 0 3 1.8L10 22h4l.5-2.4a8 8 0 0 0 3-1.8l2.3.9 2-3.4-2-1.5c.13-.6.2-1.19.2-1.8Z" /> },
-    ],
-  },
-];
+/** Dikelompokkan menurut pekerjaan, bukan menurut urutan tabel dibuat.
+ * Fungsi, bukan konstanta: label-labelnya ikut bahasa yang dipilih. */
+function groupsOf(dict: ReturnType<typeof t>): { title: string; items: Item[] }[] {
+  return [
+    {
+      title: dict.nav.groups.conversations,
+      items: [
+        { href: "/agents", label: dict.nav.agent, icon: <Icon d="M12 3 4 7v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V7l-8-4Z" /> },
+        { href: "/broadcast", label: dict.nav.broadcast, icon: <Icon d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Zm13.5-3a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14" /> },
+        { href: "/chat", label: dict.nav.chatTest, icon: <Icon d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /> },
+      ],
+    },
+    {
+      title: dict.nav.groups.contentPeople,
+      items: [
+        { href: "/documents", label: dict.nav.documents, icon: <Icon d="M14 3v5h5M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /> },
+        { href: "/employees", label: dict.nav.employees, icon: <Icon d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm11 9v-1a4 4 0 0 0-3-3.9M16 4.1a4 4 0 0 1 0 7.8" /> },
+      ],
+    },
+    {
+      title: dict.nav.groups.monitoring,
+      items: [
+        { href: "/conversations", label: dict.nav.conversationLog, icon: <Icon d="M8 7h8M8 11h5M4 19V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-4 3Z" /> },
+        { href: "/sessions", label: dict.nav.activeSessions, icon: <Icon d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> },
+        // Status backend dulu nongkrong permanen di top bar; sekarang di sini,
+        // sebagai halaman tersendiri yang memang pemantauan - bukan sesuatu
+        // yang perlu terlihat sambil bekerja di halaman lain.
+        { href: "/settings", label: dict.nav.settings, icon: <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-3a7.97 7.97 0 0 0-.2-1.8l2-1.5-2-3.4-2.3.9a8 8 0 0 0-3-1.8L14 2h-4l-.5 2.4a8 8 0 0 0-3 1.8l-2.3-.9-2 3.4 2 1.5a8 8 0 0 0 0 3.6l-2 1.5 2 3.4 2.3-.9a8 8 0 0 0 3 1.8L10 22h4l.5-2.4a8 8 0 0 0 3-1.8l2.3.9 2-3.4-2-1.5c.13-.6.2-1.19.2-1.8Z" /> },
+      ],
+    },
+  ];
+}
 
 /** Hanya tergambar untuk superuser.
  *
@@ -60,16 +66,19 @@ const GROUPS: { title: string; items: Item[] }[] = [
  * /api/tenants langsung dari konsol browser tetap dapat 403, dari backend,
  * karena require_superuser di sana yang menegakkannya. Ini soal tidak
  * menawarkan pintu yang akan terkunci. */
-const KHUSUS_SUPERUSER: { title: string; items: Item[] } = {
-  title: "Administrasi",
-  items: [
-    { href: "/tenants", label: "Tenant", icon: <Icon d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" /> },
-  ],
-};
+function khususSuperuserOf(dict: ReturnType<typeof t>): { title: string; items: Item[] } {
+  return {
+    title: dict.nav.groups.administration,
+    items: [
+      { href: "/tenants", label: dict.nav.tenants, icon: <Icon d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" /> },
+    ],
+  };
+}
 
-export function Sidebar({ superuser = false }: { superuser?: boolean }) {
+export function Sidebar({ superuser = false, locale }: { superuser?: boolean; locale: Locale }) {
   const pathname = usePathname();
-  const groups = superuser ? [KHUSUS_SUPERUSER, ...GROUPS] : GROUPS;
+  const dict = t(locale);
+  const groups = superuser ? [khususSuperuserOf(dict), ...groupsOf(dict)] : groupsOf(dict);
 
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-surface">
@@ -78,8 +87,8 @@ export function Sidebar({ superuser = false }: { superuser?: boolean }) {
           I
         </span>
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-fg">Integreta</p>
-          <p className="text-xs text-fg-subtle">Dashboard Admin</p>
+          <p className="text-sm font-semibold text-fg">{dict.brand}</p>
+          <p className="text-xs text-fg-subtle">{dict.brandSubtitle}</p>
         </div>
       </div>
 
@@ -114,6 +123,33 @@ export function Sidebar({ superuser = false }: { superuser?: boolean }) {
           </div>
         ))}
       </nav>
+
+      {/* Preferensi tampilan - tema dan bahasa - pindah ke sini dari navbar.
+          Navbar jadi murni identitas (tenant, username, keluar); dua pilihan
+          ini jarang disentuh dibanding menu navigasi, jadi wajar ada di kaki
+          sidebar, bukan di baris yang sama dengan hal yang dipakai tiap saat.
+          SATU kartu (bg-bg-subtle, sama alasannya dengan kelompok navbar di
+          layout.tsx: supaya terlihat terpisah dari latar aside yang bg-surface),
+          tapi di DALAMNYA dua baris berlabel, bukan kedua toggle ditaruh
+          sebaris dipisah satu garis - itu tadinya membuatnya kelihatan seperti
+          SATU kontrol dengan lima opsi (terang/sistem/gelap/EN/ID), padahal
+          tema dan bahasa adalah dua pengaturan yang berbeda. Label kecil di
+          kiri tiap baris (dari dict.theme/dict.language - sudah ada, bukan
+          kunci baru) adalah yang menegaskan itu dua baris, bukan satu. */}
+      <div className="mx-3 mb-3 flex flex-col gap-1.5 rounded-lg border border-border bg-bg-subtle p-2">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate pl-0.5 text-[0.6875rem] font-medium text-fg-subtle">
+            {dict.theme.groupLabel}
+          </span>
+          <ThemeToggle locale={locale} bare />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate pl-0.5 text-[0.6875rem] font-medium text-fg-subtle">
+            {dict.language.groupLabel}
+          </span>
+          <LanguageToggle locale={locale} bare />
+        </div>
+      </div>
     </aside>
   );
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AUTH_READY, endpoints, pkce, redirectUri } from "@/lib/oidc";
 import { requestOrigin } from "@/lib/request-origin";
 import { cookieOptions } from "@/lib/session";
+import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 
 /** Mulai login: lempar ke Keycloak dengan PKCE. */
 export async function GET(req: NextRequest) {
@@ -30,6 +31,11 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
+  // Bahasa yang dipilih di dashboard (cookie integreta_locale, lihat
+  // LanguageToggle.tsx) ikut dikirim ke Keycloak lewat parameter OIDC standar
+  // ui_locales - itulah yang membuat tema login kita membuka langsung dalam
+  // bahasa yang sama, tanpa perlu dropdown bahasa Keycloak disentuh dulu.
+  url.searchParams.set("ui_locales", parseLocale(req.cookies.get(LOCALE_COOKIE)?.value));
 
   const res = NextResponse.redirect(url);
   // Umur pendek: ini cuma untuk satu perjalanan ke Keycloak dan kembali.

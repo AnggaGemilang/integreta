@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Spinner, cx } from "@/components/ui";
+import { t, type Locale } from "@/lib/i18n";
 
 type Ringkas = { slug: string; display_name: string; is_active: boolean };
 
@@ -12,7 +13,8 @@ type Ringkas = { slug: string; display_name: string; is_active: boolean };
  * halaman atau localStorage. Itu yang membuat header X-Tenant-Slug ke backend
  * tidak pernah berasal dari browser - lihat catatan di src/lib/session.ts.
  */
-export function TenantSwitcher({ aktif }: { aktif: string | null }) {
+export function TenantSwitcher({ aktif, locale }: { aktif: string | null; locale: Locale }) {
+  const dict = t(locale).tenantSwitcher;
   const [daftar, setDaftar] = useState<Ringkas[] | null>(null);
   const [pindah, setPindah] = useState(false);
 
@@ -45,30 +47,35 @@ export function TenantSwitcher({ aktif }: { aktif: string | null }) {
 
   if (daftar === null) {
     return (
-      <span className="flex items-center gap-2 text-xs text-fg-subtle">
-        <Spinner /> tenant...
+      <span className="flex items-center gap-2 px-2 text-xs text-fg-subtle">
+        <Spinner /> {dict.loading}
       </span>
     );
   }
 
+  // Tanpa bingkai/latar sendiri - elemen ini SELALU dipasang di dalam satu
+  // kelompok bersama (lihat layout.tsx), yang sudah memberi bingkai+latar
+  // satu kali untuk seluruh kelompok. Memberinya bingkai sendiri lagi di sini
+  // akan membuat dua kotak bertumpuk persis seperti yang tadinya terjadi di
+  // kaki sidebar - lihat catatan di Sidebar.tsx soal itu.
   return (
-    <label className="flex items-center gap-2 text-xs text-fg-muted">
-      <span className="hidden sm:inline">Tenant</span>
+    <label className="flex items-center gap-2 pl-2 text-sm text-fg-muted">
+      <span className="hidden sm:inline">{dict.label}</span>
       <select
         value={aktif ?? ""}
         disabled={pindah}
         onChange={(e) => void pilih(e.target.value)}
         className={cx(
-          "rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg",
-          "focus:border-primary focus:outline-none",
+          "rounded-md bg-transparent py-1 pr-1 text-sm text-fg",
+          "focus:outline-none",
           !aktif && "text-fg-subtle",
         )}
       >
-        <option value="">(belum dipilih)</option>
-        {daftar.map((t) => (
-          <option key={t.slug} value={t.slug}>
-            {t.display_name}
-            {t.is_active ? "" : " - nonaktif"}
+        <option value="">{dict.unselected}</option>
+        {daftar.map((tenant) => (
+          <option key={tenant.slug} value={tenant.slug}>
+            {tenant.display_name}
+            {tenant.is_active ? "" : dict.inactiveSuffix}
           </option>
         ))}
       </select>

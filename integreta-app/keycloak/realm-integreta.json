@@ -7,7 +7,7 @@
   "loginTheme": "integreta",
   "internationalizationEnabled": true,
   "supportedLocales": ["id", "en"],
-  "defaultLocale": "id",
+  "defaultLocale": "en",
 
   "accessTokenLifespan": 900,
   "ssoSessionIdleTimeout": 3600,

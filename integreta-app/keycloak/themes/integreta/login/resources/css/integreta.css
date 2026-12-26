@@ -71,9 +71,63 @@ html,
 body#keycloak-bg,
 body.login-pf {
   background: var(--bg) !important;
-  background-image: none !important;
   color: var(--fg);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Siluet dekoratif, bukan gambar Keycloak bawaan (yang di-tiadakan baris di
+   atas sebelum berkas ini ada). Dua lapis: gradien lembut mengikuti var(--primary)
+   tema (ini CSS biasa, jadi ikut berubah saat tema berubah), lalu satu siluet
+   gedung (ikon "perusahaan/regulasi" yang netral) sebagai SVG inline di
+   kanan-bawah - warna garisnya di-tulis literal di dalam data URI (SVG
+   background-image TIDAK membaca custom property CSS dari luar dirinya, jadi
+   tidak bisa ikut var(--fg-subtle) otomatis); opacity-nya saja yang diatur
+   beda untuk gelap/terang, lewat .dark di bawah.
+   Dipasang di body, BUKAN di #keycloak-bg::before, supaya tidak perlu
+   menyentuh posisi/ukuran elemen itu sendiri (lihat catatan lapisan di
+   bawah soal kenapa display/flex-nya tidak boleh diubah). */
+body#keycloak-bg,
+body.login-pf {
+  background-image:
+    radial-gradient(
+      60rem 40rem at 85% 100%,
+      color-mix(in oklch, var(--primary) 16%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      40rem 30rem at -5% -10%,
+      color-mix(in oklch, var(--primary) 10%, transparent),
+      transparent 55%
+    ) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+  position: relative;
+}
+
+body#keycloak-bg::after,
+body.login-pf::after {
+  content: "";
+  position: fixed;
+  right: -4rem;
+  bottom: -4rem;
+  width: 28rem;
+  height: 28rem;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background-repeat: no-repeat;
+  background-position: bottom right;
+  background-size: contain;
+  /* Siluet garis cakrawala gedung-gedung - motif "perusahaan" yang netral,
+     bukan logo siapa pun. Warnanya var(--fg-subtle) dikodekan langsung di
+     data URI karena SVG background-image tidak membaca custom property CSS
+     dari luar dirinya. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M40 360 V200 H100 V360' /%3E%3Cpath d='M100 360 V140 H175 V360' /%3E%3Cpath d='M175 360 V230 H135' /%3E%3Cpath d='M175 360 V80 H260 V360' /%3E%3Cpath d='M260 360 V170 H330 V360' /%3E%3Cpath d='M190 80 L217 50 L245 80' /%3E%3Cline x1='120' y1='170' x2='120' y2='180' /%3E%3Cline x1='120' y1='200' x2='120' y2='210' /%3E%3Cline x1='150' y1='170' x2='150' y2='180' /%3E%3Cline x1='150' y1='200' x2='150' y2='210' /%3E%3Cline x1='195' y1='110' x2='195' y2='120' /%3E%3Cline x1='195' y1='140' x2='195' y2='150' /%3E%3Cline x1='195' y1='170' x2='195' y2='180' /%3E%3Cline x1='225' y1='110' x2='225' y2='120' /%3E%3Cline x1='225' y1='140' x2='225' y2='150' /%3E%3Cline x1='225' y1='170' x2='225' y2='180' /%3E%3Cline x1='280' y1='200' x2='280' y2='210' /%3E%3Cline x1='280' y1='230' x2='280' y2='240' /%3E%3Cline x1='280' y1='260' x2='280' y2='270' /%3E%3Cline x1='310' y1='200' x2='310' y2='210' /%3E%3Cline x1='310' y1='230' x2='310' y2='240' /%3E%3Cline x1='310' y1='260' x2='310' y2='270' /%3E%3C/g%3E%3C/svg%3E");
+}
+
+.dark body#keycloak-bg::after,
+.dark body.login-pf::after {
+  opacity: 0.22;
 }
 
 /* --- susunan ------------------------------------------------------------ */
@@ -89,7 +143,9 @@ body.login-pf {
   grid-template-areas: "header" "main" "footer";
   grid-template-columns: minmax(0, 30rem);
   justify-content: center;
-  row-gap: 1.25rem;
+  row-gap: 1.5rem;
+  position: relative;
+  z-index: 1;
 }
 
 /* --- kepala ------------------------------------------------------------- */
@@ -139,12 +195,63 @@ body.login-pf {
   color: var(--fg-muted);
 }
 
-/* Pemilih bahasa. Disembunyikan karena realm ini hanya melayani satu
-   perusahaan Indonesia dan bawaannya sudah id - yang tersisa cuma kotak
-   dropdown yang menindih judul. Bahasa Inggris tetap jadi cadangan untuk
-   kunci yang belum diterjemahkan; yang hilang hanya tombolnya. */
+/* Pemilih bahasa.
+ *
+ * login.ftl (diwarisi dari keycloak.v2, tidak kita timpa) hanya menyediakan
+ * SATU <select> dua opsi - bukan dua tombol. integreta.js menggantinya saat
+ * DOM siap dengan toggle EN/ID yang sederhana (dua tombol teks, lihat
+ * .integreta-lang-toggle di bawah), dibangun dari option/value <select>
+ * tadi - BUKAN login.ftl ditulis ulang, cuma elemen hasil render-nya diganti
+ * sesudahnya. <select> aslinya TETAP ADA di DOM (disembunyikan lewat class
+ * .integreta-lang-toggle-ready di bawah, bukan dihapus) - itulah yang membuat
+ * halaman tetap punya pemilih bahasa yang jalan kalau JS gagal/dimatikan.
+ *
+ * Fixed di pojok KIRI bawah layar - diminta begitu supaya tidak bersaing
+ * dengan tombol/tautan apa pun di kartu, dan beda sisi dari kemungkinan
+ * elemen lain yang nanti ditaruh kanan bawah. */
 .pf-v5-c-login__main-header-utilities {
+  position: fixed;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 2;
+}
+
+/* Begitu integreta.js selesai memasang toggolnya, <select> asli (dan bungkus
+   panahnya) disembunyikan - bukan dihapus, lihat catatan di atas. */
+body.integreta-lang-toggle-ready .pf-v5-c-login__main-header-utilities {
   display: none;
+}
+
+.integreta-lang-toggle {
+  position: fixed;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px -4px color-mix(in oklch, var(--fg) 20%, transparent);
+}
+
+.integreta-lang-toggle button {
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  padding: 0.3125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+
+.integreta-lang-toggle button[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--primary) 15%, var(--surface));
+  color: var(--primary);
 }
 
 /* --- kartu -------------------------------------------------------------- */
@@ -152,34 +259,59 @@ body.login-pf {
 .pf-v5-c-login__main {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   color: var(--fg);
+  /* Bayangan lembut, bukan lagi kartu datar di atas latar polos - sekarang
+     ada gradien+siluet di belakangnya (lihat "latar" di atas), jadi kartunya
+     perlu sedikit terangkat supaya tetap terbaca sebagai lapisan teratas. */
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--fg) 4%, transparent),
+    0 12px 32px -12px color-mix(in oklch, var(--fg) 18%, transparent);
 }
 
 /* Lebih lapang dari bawaan PatternFly, yang dirancang untuk kartu sempit.
    Padding naik di sini, bukan di .pf-v5-c-login__container, supaya lebar
    kartunya (ditentukan di atas) dan jarak isinya diatur satu-satu - menaikkan
    keduanya lewat satu aturan membuat salah satunya ikut berubah tanpa sengaja
-   kalau salah satu dipindah nanti. */
+   kalau salah satu dipindah nanti.
+   Atas (header) dan bawah (body) KINI SAMA, 2rem - sebelumnya header 2.5rem
+   dan body berakhir 2.5rem tapi mulai dari 1.75rem, jadi jarak judul↔kolom
+   pertama (1rem bawaan PatternFly + 1.75rem kita = 2.75rem) terasa lebih
+   lebar daripada jarak kolom terakhir↔tepi bawah kartu (2.5rem) - padahal
+   keduanya seharusnya terasa sama "satu napas". Disamakan semua ke 2rem,
+   dan jarak header↔body ditutup eksplisit (lihat --PaddingBottom di bawah)
+   supaya tidak lagi bergantung pada nilai bawaan PatternFly yang tidak
+   terlihat di berkas ini. */
 .pf-v5-c-login__main-header,
 .pf-v5-c-login__main-body {
-  padding-left: 2.5rem;
-  padding-right: 2.5rem;
+  padding-left: 2.25rem;
+  padding-right: 2.25rem;
 }
 
 .pf-v5-c-login__main-header {
-  padding-top: 2.5rem;
+  padding-top: 2rem;
+  padding-bottom: 0.5rem;
 }
 
 .pf-v5-c-login__main-body {
-  padding-top: 1.75rem;
-  padding-bottom: 2.5rem;
+  /* Lebih lapang dari judul ("Dashboard Admin") ke kolom pertama - diminta
+     begitu, supaya judul terasa sebagai judul, bukan menempel ke isian. */
+  padding-top: 2.25rem;
+  padding-bottom: 2rem;
 }
 
-/* Jarak antar kelompok isian (label+kolom), bawaannya terasa rapat di kartu
-   selebar ini. */
+/* Jarak antar kelompok isian (username ke password). Lebih rapat dari
+   sebelumnya (1.25rem) - diminta begitu, karena dua isian ini satu formulir
+   yang sama dan tidak perlu terasa terpisah jauh. */
 .pf-v5-c-form__group + .pf-v5-c-form__group {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+/* Grup tombol "Masuk" dikecualikan dari aturan di atas: ia bukan isian
+   formulir seperti username/password, jadi tetap diberi jarak yang lebih
+   lapang - kalau tidak, memperketat baris di atas akan membuat tombolnya
+   ikut terlalu mepet ke kolom sandi. */
+.pf-v5-c-form__group:has(.pf-v5-c-form__actions) {
+  margin-top: 1.5rem;
 }
 
 /* --- isian -------------------------------------------------------------- */

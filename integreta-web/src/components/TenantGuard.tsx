@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Alert } from "@/components/ui";
+import { t, type Locale } from "@/lib/i18n";
 
 /**
  * Menahan halaman tenant-tertentu sampai superuser benar-benar memilih tenant.
@@ -21,13 +22,16 @@ import { Alert } from "@/components/ui";
 export function TenantGuard({
   superuser,
   tenantDipilih,
+  locale,
   children,
 }: {
   superuser: boolean;
   tenantDipilih: boolean;
+  locale: Locale;
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const dict = t(locale).tenantGuard;
 
   // /tenants sengaja dikecualikan: itu satu-satunya halaman yang memang
   // bekerja DI ATAS tenant, bukan di dalam satu tenant - lihat
@@ -40,10 +44,8 @@ export function TenantGuard({
   if (!perluTenant) return children;
 
   return (
-    <Alert tone="warning" title="Pilih tenant dahulu.">
-      Sebagai superuser, pilih tenant lewat dropdown di kanan atas untuk melihat
-      data halaman ini - setiap tenant punya agent, dokumen, dan karyawannya
-      sendiri, jadi tidak ada yang bisa ditampilkan sebelum satu dipilih.
+    <Alert tone="warning" title={dict.title}>
+      {dict.body}
     </Alert>
   );
 }

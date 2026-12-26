@@ -1,21 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { readSession } from "@/lib/session";
-
-const PESAN: Record<string, { judul: string; isi: string }> = {
-  "tanpa-tenant": {
-    judul: "Akun ini belum ditautkan ke tenant mana pun.",
-    isi:
-      "Akunnya ada dan sandinya benar, tapi atribut 'tenant' di Keycloak masih kosong - " +
-      "jadi tidak ada data perusahaan yang bisa dibuka. Minta administrator mengisinya " +
-      "di konsol Keycloak, pada tab Attributes pengguna ini.",
-  },
-  "1": {
-    judul: "Login tidak selesai.",
-    isi: "Coba sekali lagi. Kalau terus berulang, lihat log server untuk alasannya.",
-  },
-};
+import { t } from "@/lib/i18n";
+import { readLocale } from "@/lib/locale";
 
 export default async function LoginPage({
   searchParams,
@@ -24,6 +13,13 @@ export default async function LoginPage({
 }) {
   // Sudah login tapi membuka /login - langsung masuk saja.
   if (await readSession()) redirect("/");
+
+  const locale = await readLocale();
+  const dict = t(locale);
+  const PESAN: Record<string, { judul: string; isi: string }> = {
+    "tanpa-tenant": { judul: dict.login.noTenant.title, isi: dict.login.noTenant.body },
+    "1": { judul: dict.login.generic.title, isi: dict.login.generic.body },
+  };
 
   const { error, next } = await searchParams;
   const masuk = next ? `/api/auth/login?next=${encodeURIComponent(next)}` : "/api/auth/login";
@@ -44,14 +40,14 @@ export default async function LoginPage({
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg p-6">
-      <div className="flex w-full max-w-sm flex-col gap-6">
+      <div className="flex w-full max-w-sm flex-col gap-7">
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-fg">
             I
           </span>
-          <div>
-            <h1 className="text-xl font-semibold text-fg">Integreta</h1>
-            <p className="text-sm text-fg-muted">Dashboard Admin</p>
+          <div className="flex flex-col gap-0.5">
+            <h1 className="text-xl font-semibold text-fg">{dict.brand}</h1>
+            <p className="text-sm text-fg-muted">{dict.brandSubtitle}</p>
           </div>
         </div>
 
@@ -64,8 +60,15 @@ export default async function LoginPage({
           prefetch={false}
           className="flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-fg transition-colors hover:bg-primary-hover"
         >
-          Coba masuk lagi
+          {dict.login.retry}
         </Link>
+      </div>
+
+      {/* Pojok KIRI bawah, sama dengan posisi toggle bahasa di tema login
+          Keycloak (integreta.css + integreta.js), supaya kedua layar login
+          (ini dan punya Keycloak) terasa satu kebiasaan. */}
+      <div className="fixed bottom-5 left-5">
+        <LanguageToggle locale={locale} />
       </div>
     </div>
   );
