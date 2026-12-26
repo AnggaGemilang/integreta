@@ -119,6 +119,28 @@ class TestSystemKeywordClashes:
                 {"id": "b", "send": [{"type": "text", "text": "y"}]},
             ]))
 
+    @pytest.mark.parametrize("kata", ["SUDAH", "MULAI", "KIRIM"])
+    def test_a_clashing_keyword_is_rejected(self, kata):
+        # A step waiting on an intercepted word can never be answered, and the
+        # lesson becomes unfinishable. For a long time only choice options were
+        # checked, so this went unnoticed.
+        with pytest.raises(LessonContentError, match="clash with system"):
+            parse_lesson(lesson(steps=[
+                {"id": "a", "send": [{"type": "text", "text": "x"}],
+                 "expect": {"kind": "keyword", "keyword": kata}, "next": "b"},
+                {"id": "b", "send": [{"type": "text", "text": "y"}]},
+            ]))
+
+    def test_extra_whitespace_does_not_smuggle_a_keyword_through(self):
+        # The router normalises before matching, so "TANYA  HR" arrives as
+        # "TANYA HR" and is intercepted just the same.
+        with pytest.raises(LessonContentError, match="clash with system"):
+            parse_lesson(lesson(steps=[
+                {"id": "a", "send": [{"type": "text", "text": "x"}],
+                 "expect": {"kind": "keyword", "keyword": "tanya  hr"}, "next": "b"},
+                {"id": "b", "send": [{"type": "text", "text": "y"}]},
+            ]))
+
 
 class TestWhatsAppFormatRules:
     def test_double_asterisk_bold_is_rejected(self):

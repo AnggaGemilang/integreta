@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.core.usecase.ingestion import ingest_file  # noqa: E402
+from app.wiring import container  # noqa: E402
 
 
 def main() -> None:
@@ -24,11 +24,13 @@ def main() -> None:
     target = Path(args.path)
     files = [target] if target.is_file() else sorted(target.glob("*"))
 
+    ingestion = container().ingestion
+
     for file_path in files:
         if file_path.suffix.lower() not in {".pdf", ".docx", ".txt", ".md"}:
             continue
         print(f"Ingesting {file_path} ...")
-        document_id = ingest_file(file_path, title=args.title, version=args.version)
+        document_id = ingestion.ingest_file(file_path, title=args.title, version=args.version)
         print(f"  -> document_id={document_id}")
 
 

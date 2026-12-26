@@ -42,10 +42,12 @@ def get_open_attempt(whatsapp: str, lesson_id: str | None = None) -> dict | None
                 (whatsapp, lesson_id),
             ).fetchone()
         else:
+            # No ORDER BY tiebreak: since 008 the partial unique index allows a
+            # number at most one open attempt, so there is nothing to choose
+            # between.
             row = conn.execute(
                 f"SELECT {_SELECT} FROM lesson_attempts "
-                f"WHERE whatsapp = %s AND status = 'in_progress' "
-                f"ORDER BY last_updated DESC LIMIT 1",
+                f"WHERE whatsapp = %s AND status = 'in_progress'",
                 (whatsapp,),
             ).fetchone()
         return _baris(row)
@@ -59,18 +61,23 @@ def start_attempt(
     day: int | None = None,
     is_test: bool = False,
 ) -> dict:
-    """Start a new attempt, abandoning any earlier one at the same lesson.
+    """Start a new attempt, abandoning whatever this number had open.
 
     A participant typing MULAI again mid-way means they want to start over. The
     old attempt is marked 'abandoned' rather than deleted, so the report still
-    shows how many restarted and which step they stopped at."""
+    shows how many restarted and which step they stopped at.
+
+    Every open attempt is abandoned, not only one at the same lesson: a number
+    holds at most one open attempt (the partial unique index from 008), because
+    "which flow is this participant in" decided by a last_updated tiebreak is
+    not a rule anyone can reason about."""
     pool = get_pool()
     with pool.connection() as conn, conn.transaction():
         conn.execute(
             "UPDATE lesson_attempts SET status = 'abandoned', current_step = NULL, "
             "last_updated = now() "
-            "WHERE whatsapp = %s AND lesson_id = %s AND status = 'in_progress'",
-            (whatsapp, lesson_id),
+            "WHERE whatsapp = %s AND status = 'in_progress'",
+            (whatsapp,),
         )
         row = conn.execute(
             f"""

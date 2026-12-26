@@ -2,6 +2,7 @@ import json
 import logging
 from pathlib import Path
 
+from app.core.domain.keyword_router import normalize
 from app.core.domain.lesson import FALLBACK, Lesson
 
 logger = logging.getLogger(__name__)
@@ -47,14 +48,27 @@ def _problems(lesson: Lesson) -> list[str]:
             if target not in steps:
                 problems.append(f"step '{s.id}' points at '{target}', which does not exist")
 
-        if s.expect and s.expect.kind == "choice":
-            options = {o.upper() for o in s.expect.options}
-            clashes = options & SYSTEM_KEYWORDS
+        if s.expect:
+            # Every answer the step waits for, whichever way it waits. Checking
+            # only choice options left a hole wide enough to make a lesson
+            # unfinishable: lesson 1 waits on the keyword LANJUT and lesson 2 on
+            # "1", and neither was ever compared against the keywords the router
+            # intercepts first.
+            #
+            # normalize() rather than .upper(): it is what the router matches
+            # with, and "TANYA  HR" with two spaces reaches it as "TANYA HR".
+            awaited = {normalize(o) for o in s.expect.options}
+            if s.expect.keyword:
+                awaited.add(normalize(s.expect.keyword))
+            clashes = awaited & SYSTEM_KEYWORDS
             if clashes:
                 problems.append(
-                    f"step '{s.id}': options {sorted(clashes)} clash with system "
+                    f"step '{s.id}': answers {sorted(clashes)} clash with system "
                     f"keywords and would never reach the lesson"
                 )
+
+        if s.expect and s.expect.kind == "choice":
+            options = {o.upper() for o in s.expect.options}
             if s.branch:
                 unhandled = options - {k.upper() for k in s.branch}
                 if unhandled:

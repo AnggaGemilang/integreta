@@ -211,14 +211,26 @@ request yang sama sekali lagi untuk dapat jawaban beneran. `session_id` yang dip
 juga harus didaftarkan dulu lewat `POST /registered-numbers` (lihat di atas), kalau
 tidak akan selalu dibalas pesan "nomor tidak terdaftar".
 
+## Menjalankan test
+
+```bash
+docker compose exec api python -m pytest -q
+```
+
+Dijalankan di dalam container, bukan di mesin sendiri: di situlah dependensinya
+lengkap, dan tidak ada venv yang perlu disamakan antar-mesin. Suite-nya tidak
+menyentuh Postgres maupun Redis sama sekali (semua ketergantungan luar diganti
+`Fake*`), jadi selesai dalam hitungan detik dan aman dijalankan sesering mungkin.
+
+Kalau `tests/` baru saja berubah, image-nya perlu dibangun ulang dulu
+(`docker compose up -d --build api`) - berkasnya disalin saat build, bukan
+di-mount.
+
 ## Test tanpa WhatsApp dulu
 
-Sebelum hubungkan ke WA, bisa test pipeline RAG langsung dari Python shell:
-```python
-from app.services.rag_service import answer_question
-result = answer_question("berapa cuti tahunan saya?", history=[])
-print(result.answer, result.escalated, result.top_similarity)
-```
+Pakai `POST /chat/ask` (lihat bagian di atas). Jalurnya sama persis dengan
+`/webhook`, jadi yang diuji memang alur yang sebenarnya - bukan implementasi
+kedua yang bebas berperilaku lain.
 
 ## Pencatatan dan laporan
 
