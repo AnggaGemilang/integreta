@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapter.rest.deps import tenant_container
+from tests.conftest import lewati_gerbang
 from app.main import app
 
 ADMIN = {"X-Admin-Key": "kunci-uji"}
@@ -75,6 +76,9 @@ def client():
 @pytest.fixture
 def agents():
     fake = FakeAgents()
+    # Gerbang auth jalan sebelum dependency rute; yang diuji di sini
+    # bukan gerbangnya (lihat tests/test_route_protection.py).
+    lewati_gerbang()
     app.dependency_overrides[tenant_container] = lambda: SimpleNamespace(agents=fake)
     yield fake
     app.dependency_overrides.clear()

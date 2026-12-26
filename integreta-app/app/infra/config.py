@@ -98,6 +98,36 @@ class Settings(BaseSettings):
 
     admin_api_key: str = "change-me-admin-key"
 
+    # --- Keycloak --------------------------------------------------------
+    # Satu nilai untuk semua tenant: tenant dibedakan oleh klaim DI DALAM token,
+    # bukan oleh realm yang berbeda. Jadi ini memang milik deployment, bukan
+    # milik klien, dan tempatnya di sini - bukan di tabel tenants.
+    #
+    # Kosongnya keycloak_issuer berarti autentikasi Bearer belum dinyalakan;
+    # API jatuh ke X-Admin-Key saja. Itu keadaan selama Fase 1 berjalan, bukan
+    # keadaan akhir.
+    keycloak_issuer: str = ""
+    # Klaim `aud` yang wajib ada. JANGAN dikosongkan: Keycloak selalu
+    # menyertakan "account" di aud, jadi "asal ada aud" tidak memisahkan
+    # apa pun - token milik client lain di realm yang sama akan lolos.
+    keycloak_audience: str = "integreta-api"
+    # Tempat mengambil kunci publik. SENGAJA terpisah dari issuer: issuer
+    # adalah alamat yang dilihat browser (dan yang tertulis di token),
+    # sedangkan ini alamat yang bisa dicapai container api dari dalam jaringan
+    # docker. Menyamakan keduanya adalah cara paling umum setup ini gagal.
+    keycloak_jwks_url: str = ""
+    # Toleransi selisih jam saat memeriksa exp/iat, dalam detik.
+    keycloak_leeway_seconds: int = 30
+
+    # /docs, /redoc, dan /openapi.json. MATI secara bawaan, dan ini satu-satunya
+    # jalan menyalakannya - karena rute itu didaftarkan FastAPI di luar rantai
+    # dependency aplikasi, jadi gerbang require_authenticated TIDAK berlaku
+    # padanya. Menyalakannya berarti bentuk seluruh API bisa dibaca siapa pun
+    # yang bisa menjangkau port ini, dan lewat tunnel cloudflare itu berarti
+    # internet. Swagger UI juga tidak akan berguna begitu auth menyala: browser
+    # tidak punya tempat menaruh Bearer token untuk permintaan biasa.
+    api_docs_enabled: bool = False
+
     # Origins allowed to call the API from a browser, comma separated. Empty
     # disables CORS. Empty by default because the dashboard is designed to call
     # through a server-side proxy: calling directly would send X-Admin-Key from

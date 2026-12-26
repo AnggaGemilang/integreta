@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapter.rest.deps import tenant_container
+from tests.conftest import lewati_gerbang
 from app.main import app
 
 # Nilainya tidak diperiksa di test yang memasang container palsu - di situ
@@ -33,6 +34,9 @@ def install_container():
     override berlaku untuk semuanya sekaligus - dan sekalian melewati
     resolve_tenant, yang kalau tidak akan mencari tenant di Postgres."""
     def install(**bagian):
+        # Gerbang auth jalan sebelum dependency rute; yang diuji di sini
+        # bukan gerbangnya (lihat tests/test_route_protection.py).
+        lewati_gerbang()
         app.dependency_overrides[tenant_container] = lambda: SimpleNamespace(**bagian)
 
     yield install

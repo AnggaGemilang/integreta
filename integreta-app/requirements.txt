@@ -14,4 +14,8 @@ pypdf>=4.3
 python-docx>=1.1
 openpyxl>=3.1
 python-multipart>=0.0.9
+# [crypto] menarik `cryptography`, tanpa itu PyJWT tidak bisa memverifikasi
+# RS256 sama sekali - dan diamnya menyesatkan: decode() gagal dengan
+# "algorithm not supported", bukan "token tidak sah".
+PyJWT[crypto]>=2.9
 pytest>=8.3

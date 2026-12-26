@@ -57,6 +57,13 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
+      # Kunci publik diambil dari dalam jaringan compose, bukan lewat IP
+      # tailnet: lebih pendek, tidak bergantung pada routing host, dan tetap
+      # jalan kalau IP tailnet berubah. Alamat ini SENGAJA berbeda dari
+      # KEYCLOAK_ISSUER - issuer adalah yang tertulis di dalam token (alamat
+      # yang dilihat browser), JWKS adalah tempat mengambil kuncinya. Menyamakan
+      # keduanya adalah cara paling umum setup ini gagal.
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/integreta/protocol/openid-connect/certs
     ports:
       # Loopback saja. Yang perlu menghubungi API ini ada dua, keduanya di host
       # yang sama: proxy Next (src/app/api/[...path]/route.ts) dan cloudflared,
@@ -71,6 +78,56 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: integreta-keycloak
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    environment:
+      # Database SENDIRI di instance postgres yang sama, dengan role sendiri -
+      # bukan container postgres kedua (hemat ~100MB di VPS yang sisa RAMnya
+      # 3,7GB).
+      #
+      # Batas yang BENAR-BENAR berlaku: role 'keycloak' bukan superuser dan
+      # tidak punya hak apa pun atas tabel aplikasi. Jadi Keycloak yang dibobol
+      # tidak berarti data percakapan ikut terbaca.
+      #
+      # Arah sebaliknya BELUM tertutup: role 'integreta' adalah superuser
+      # postgres, jadi kredensial .env aplikasi masih bisa membaca database ini,
+      # termasuk hash passwordnya. REVOKE CONNECT tidak mengikat superuser.
+      # Menutupnya butuh role aplikasi yang bukan superuser - perubahan
+      # tersendiri, karena migrasi 001 menjalankan CREATE EXTENSION vector.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD belum diisi di .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD belum diisi di .env}
+      # URL ini masuk ke klaim `iss` setiap token, DAN jadi alamat yang dituju
+      # browser saat diarahkan ke halaman login. Jadi ia harus alamat yang bisa
+      # dijangkau browser - localhost tidak bisa, karena browsernya ada di
+      # laptop lain lewat Tailscale.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL belum diisi di .env}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      # Mengizinkan panggilan dari dalam jaringan compose (http://keycloak:8080)
+      # meski Host headernya bukan KC_HOSTNAME. Itulah cara container api
+      # mengambil JWKS tanpa keluar-masuk lewat IP tailnet.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      # Realm hanya STRUKTUR - realm, role, client, mapper. Tidak ada satu pun
+      # secret di dalamnya, karena repo ini publik di GitHub. Client secret dan
+      # pengguna dipasang terpisah oleh scripts/keycloak_bootstrap.sh dari .env.
+      - ./keycloak/realm-integreta.json:/opt/keycloak/data/import/realm-integreta.json:ro
+    ports:
+      # Satu-satunya service yang TIDAK loopback, dan memang harus: halaman
+      # login dibuka browser. Dibatasi ke satu IP tailnet, bukan 0.0.0.0.
+      - "${KEYCLOAK_BIND:-127.0.0.1}:${KEYCLOAK_PORT:-8080}:8080"
+    depends_on:
+      postgres:
         condition: service_healthy
 
   worker:
