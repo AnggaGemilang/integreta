@@ -1,0 +1,255 @@
+/*
+ * Halaman login Integreta.
+ *
+ * Warnanya disalin dari src/app/globals.css di dashboard supaya login dan
+ * dashboard terlihat satu aplikasi, bukan dua. Kalau palet di sana berubah,
+ * berkas ini perlu ikut - keduanya tidak bisa berbagi berkas karena yang satu
+ * dilayani Next dan yang satu lagi dilayani Keycloak.
+ *
+ * ATURAN BERKAS INI: ubah WARNA, jangan ubah TATA LETAK.
+ *
+ * Percobaan pertama menimpa display dan flex-direction milik PatternFly, dan
+ * hasilnya kacau dengan cara yang tidak terduga - judul "Dashboard Admin"
+ * terpecah satu huruf per baris, kartu menyusut jadi 188px. Sebabnya
+ * .pf-v5-c-login__container itu grid dengan area bernama ("main header"),
+ * dan mengubah display-nya membuat anak-anaknya kehilangan penempatan tanpa
+ * ada yang terlihat salah di CSS-nya sendiri. PatternFly sudah menengahkan
+ * dan menata kartunya dengan benar; yang kurang cuma warnanya.
+ */
+
+:root {
+  --bg: oklch(0.985 0.002 250);
+  --surface: oklch(1 0 0);
+  --border: oklch(0.91 0.005 250);
+  --fg: oklch(0.23 0.014 256);
+  --fg-muted: oklch(0.52 0.012 256);
+  --fg-subtle: oklch(0.66 0.01 256);
+  --primary: oklch(0.52 0.19 272);
+  --primary-hover: oklch(0.46 0.19 272);
+  --primary-fg: oklch(1 0 0);
+  --danger: oklch(0.58 0.2 25);
+  color-scheme: light;
+}
+
+/* .pf-v5-theme-dark ikut disebut karena tema v2 memasang kelas itu di <html>
+   dengan keputusannya sendiri. Mengandalkan prefers-color-scheme saja bisa
+   membuat Keycloak menggelapkan komponennya sementara palet kita tetap terang -
+   teks gelap di atas kartu gelap. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: oklch(0.17 0.012 265);
+    --surface: oklch(0.21 0.013 265);
+    --border: oklch(0.3 0.015 265);
+    --fg: oklch(0.96 0.003 265);
+    --fg-muted: oklch(0.73 0.012 265);
+    --fg-subtle: oklch(0.6 0.014 265);
+    --primary: oklch(0.65 0.17 272);
+    --primary-hover: oklch(0.71 0.16 272);
+    --primary-fg: oklch(0.15 0.02 272);
+    --danger: oklch(0.7 0.17 25);
+    color-scheme: dark;
+  }
+}
+
+html.pf-v5-theme-dark {
+  --bg: oklch(0.17 0.012 265);
+  --surface: oklch(0.21 0.013 265);
+  --border: oklch(0.3 0.015 265);
+  --fg: oklch(0.96 0.003 265);
+  --fg-muted: oklch(0.73 0.012 265);
+  --fg-subtle: oklch(0.6 0.014 265);
+  --primary: oklch(0.65 0.17 272);
+  --primary-hover: oklch(0.71 0.16 272);
+  --primary-fg: oklch(0.15 0.02 272);
+  --danger: oklch(0.7 0.17 25);
+  color-scheme: dark;
+}
+
+/* --- latar -------------------------------------------------------------- */
+
+/* JANGAN pernah menulis `#keycloak-bg { display: none }`.
+   Di tema keycloak.v2, #keycloak-bg ADALAH elemen <body> - gambar latarnya
+   dipasang di body itu sendiri, bukan di div terpisah seperti di tema v1.
+   Aturan itu menyembunyikan SELURUH halaman: judul tab benar, latar gelapnya
+   benar, isinya kosong, dan tidak ada satu pun error di konsol.
+   Yang benar: timpa gambarnya, jangan sembunyikan elemennya. */
+html,
+body#keycloak-bg,
+body.login-pf {
+  background: var(--bg) !important;
+  background-image: none !important;
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* --- susunan ------------------------------------------------------------ */
+
+/* Satu-satunya perubahan tata letak di berkas ini, dan disengaja.
+   PatternFly menyusun halaman login sebagai dua kolom - kartu di kiri, merek
+   di kolom kanan ("main header"). Itu rancangan untuk halaman login produk
+   dengan panel promosi di sampingnya; di sini isinya cuma satu baris nama, dan
+   hasilnya nama perusahaan melayang sendirian di ruang kosong sebelah kanan.
+   Ditumpuk saja: logo di atas, kartu di bawah, keduanya di tengah - persis
+   seperti halaman login yang digambar Next untuk layar galat. */
+.pf-v5-c-login__container {
+  grid-template-areas: "header" "main" "footer";
+  grid-template-columns: minmax(0, 25rem);
+  justify-content: center;
+  row-gap: 1.25rem;
+}
+
+/* --- kepala ------------------------------------------------------------- */
+
+/* #kc-header-wrapper ADALAH .pf-v5-c-brand - satu elemen, dua nama. Jadi
+   menyembunyikan "logo bawaan Keycloak" lewat .pf-v5-c-brand justru menghapus
+   tulisan "Integreta" dari halaman. Yang di sini hanya mewarnainya. */
+#kc-header-wrapper {
+  color: var(--fg);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Kotak "I", bentuk yang sama dengan sidebar dashboard. Ditaruh di dalam
+   kepala sebagai ::before, tanpa menyentuh display elemennya. */
+#kc-header-wrapper::before {
+  content: "I";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-right: 0.625rem;
+  vertical-align: middle;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+#kc-header,
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+/* "Dashboard Admin". Bawaannya 3xl dan tebal - terlalu besar untuk kalimat
+   pendamping, dan itu yang membuatnya terpecah di kartu sempit. */
+#kc-page-title {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+/* Pemilih bahasa. Disembunyikan karena realm ini hanya melayani satu
+   perusahaan Indonesia dan bawaannya sudah id - yang tersisa cuma kotak
+   dropdown yang menindih judul. Bahasa Inggris tetap jadi cadangan untuk
+   kunci yang belum diterjemahkan; yang hilang hanya tombolnya. */
+.pf-v5-c-login__main-header-utilities {
+  display: none;
+}
+
+/* --- kartu -------------------------------------------------------------- */
+
+.pf-v5-c-login__main {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: var(--fg);
+}
+
+/* --- isian -------------------------------------------------------------- */
+
+.pf-v5-c-form__label-text {
+  color: var(--fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.pf-v5-c-form-control {
+  background: var(--bg) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.5rem !important;
+  color: var(--fg) !important;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control input {
+  background: transparent !important;
+  color: var(--fg) !important;
+}
+
+/* Garis bawah tebal bawaan PatternFly pada isian. Tanpa ini ada sisa garis
+   menggantung di sebelah tombol mata pada kolom sandi - kolomnya dibungkus
+   input-group, jadi garisnya berhenti di tengah jalan. */
+.pf-v5-c-form-control::after,
+.pf-v5-c-form-control::before {
+  border: none !important;
+  display: none !important;
+}
+
+/* Kolom sandi dan tombol matanya dirapatkan jadi satu bentuk. */
+.pf-v5-c-input-group {
+  background: transparent !important;
+}
+
+.pf-v5-c-input-group__item:first-child .pf-v5-c-form-control {
+  border-right: none !important;
+  border-radius: 0.5rem 0 0 0.5rem !important;
+}
+
+.pf-v5-c-input-group__item:last-child .pf-v5-c-button {
+  border: 1px solid var(--border) !important;
+  border-left: none !important;
+  border-radius: 0 0.5rem 0.5rem 0 !important;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 20%, transparent) !important;
+}
+
+/* --- tombol ------------------------------------------------------------- */
+
+.pf-v5-c-button.pf-m-primary {
+  background: var(--primary) !important;
+  color: var(--primary-fg) !important;
+  border-radius: 0.5rem !important;
+  font-weight: 500;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--primary-hover) !important;
+}
+
+/* Tombol mata pada kolom sandi, dan pemilih bahasa. */
+.pf-v5-c-button.pf-m-control,
+.pf-v5-c-menu-toggle {
+  background: transparent !important;
+  border-color: var(--border) !important;
+  color: var(--fg-muted) !important;
+}
+
+/* --- galat -------------------------------------------------------------- */
+
+.pf-v5-c-helper-text__item.pf-m-error,
+.pf-v5-c-form__helper-text.pf-m-error,
+.kc-feedback-text {
+  color: var(--danger) !important;
+}
+
+/* --- kaki --------------------------------------------------------------- */
+
+#kc-info,
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__footer {
+  color: var(--fg-subtle);
+}
+
+a {
+  color: var(--primary);
+}

@@ -4,6 +4,11 @@
   "displayName": "Integreta",
   "sslRequired": "none",
 
+  "loginTheme": "integreta",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["id", "en"],
+  "defaultLocale": "id",
+
   "accessTokenLifespan": 900,
   "ssoSessionIdleTimeout": 3600,
   "ssoSessionMaxLifespan": 36000,

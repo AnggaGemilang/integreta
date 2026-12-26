@@ -70,6 +70,18 @@ done
 kc config credentials --server http://localhost:8080 --realm master \
    --user "$ADMIN_USER" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
 
+echo "==> Menyelaraskan setelan realm"
+# realm-integreta.json HANYA dibaca saat container pertama kali jalan dengan
+# database kosong - setelah itu --import-realm tidak melakukan apa-apa. Jadi
+# setelan yang ditambahkan ke berkas itu belakangan tidak akan pernah sampai ke
+# realm yang sudah ada kecuali disetel di sini juga. Yang di bawah ini harus
+# tetap sama dengan isi berkasnya.
+kc update "realms/$REALM" \
+  -s loginTheme=integreta \
+  -s internationalizationEnabled=true \
+  -s 'supportedLocales=["id","en"]' \
+  -s defaultLocale=id >/dev/null
+
 echo "==> Memasang client secret"
 CLIENT_UUID=$(kc get clients -r "$REALM" -q clientId="$CLIENT_ID" --fields id --format csv --noquotes | tr -d '\r')
 if [[ -z "$CLIENT_UUID" ]]; then

@@ -117,11 +117,20 @@ services:
       # mengambil JWKS tanpa keluar-masuk lewat IP tailnet.
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      # Tanpa ini tema di-cache di memori, jadi mengubah CSS butuh restart
+      # container. Di deployment sebesar ini - satu VPS, login beberapa kali
+      # sehari - ongkos membaca ulang berkasnya tidak terukur, sementara
+      # ongkos lupa restart lalu mengira CSS-nya tidak berpengaruh itu nyata.
+      KC_SPI_THEME_CACHE_THEMES: "false"
+      KC_SPI_THEME_STATIC_MAX_AGE: "-1"
     volumes:
       # Realm hanya STRUKTUR - realm, role, client, mapper. Tidak ada satu pun
       # secret di dalamnya, karena repo ini publik di GitHub. Client secret dan
       # pengguna dipasang terpisah oleh scripts/keycloak_bootstrap.sh dari .env.
       - ./keycloak/realm-integreta.json:/opt/keycloak/data/import/realm-integreta.json:ro
+      # Tema login. Dipasang sebagai mount, bukan disalin saat build, supaya
+      # mengubah CSS tidak perlu membangun ulang image.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
     ports:
       # Satu-satunya service yang TIDAK loopback, dan memang harus: halaman
       # login dibuka browser. Dibatasi ke satu IP tailnet, bukan 0.0.0.0.

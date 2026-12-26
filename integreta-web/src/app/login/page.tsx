@@ -22,14 +22,25 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
-  // Sudah login tapi membuka /login - langsung masuk saja, bukan menampilkan
-  // tombol yang tidak ada gunanya ditekan.
+  // Sudah login tapi membuka /login - langsung masuk saja.
   if (await readSession()) redirect("/");
 
   const { error, next } = await searchParams;
-  const masalah = error ? (PESAN[error] ?? PESAN["1"]) : null;
-
   const masuk = next ? `/api/auth/login?next=${encodeURIComponent(next)}` : "/api/auth/login";
+
+  // Jalur normal: tidak ada yang perlu ditanyakan di sini, jadi tidak ada yang
+  // perlu ditampilkan. Halaman antara berisi satu tombol "Masuk" hanya menambah
+  // satu klik ke tempat yang sama. Yang terlihat pengguna cuma form login.
+  //
+  // redirect() dari server, bukan <meta refresh> atau useEffect: tidak ada
+  // kedipan halaman kosong, dan tidak ada yang perlu dirender di browser lebih
+  // dulu.
+  if (!error) redirect(masuk);
+
+  // Yang tersisa hanyalah kasus galat. Ini TIDAK boleh ikut melempar otomatis:
+  // 'tanpa-tenant' akan jadi lingkaran tak berujung antara sini dan Keycloak,
+  // dan pengguna tidak pernah sempat membaca apa yang salah.
+  const masalah = PESAN[error] ?? PESAN["1"];
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg p-6">
@@ -44,23 +55,17 @@ export default async function LoginPage({
           </div>
         </div>
 
-        {masalah && (
-          <Alert tone="danger" title={masalah.judul}>
-            {masalah.isi}
-          </Alert>
-        )}
+        <Alert tone="danger" title={masalah.judul}>
+          {masalah.isi}
+        </Alert>
 
         <Link
           href={masuk}
           prefetch={false}
           className="flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-fg transition-colors hover:bg-primary-hover"
         >
-          Masuk
+          Coba masuk lagi
         </Link>
-
-        <p className="text-center text-xs text-fg-subtle">
-          Akun dan sandi dikelola di Keycloak, bukan di aplikasi ini.
-        </p>
       </div>
     </div>
   );
