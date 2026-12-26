@@ -178,11 +178,11 @@ class TestGerbangSuperuser:
 
     def test_perusahaan_ditolak(self, dunia):
         with pytest.raises(Exception) as e:
-            deps.require_superuser(deps.AuthContext(tenant=TENANTS["klien-a"], principal=KLIEN_A))
+            deps.require_superuser(deps.AuthContext(principal=KLIEN_A))
         assert e.value.status_code == 403
 
     def test_superuser_lolos(self, dunia):
-        ctx = deps.AuthContext(tenant=TENANTS["klien-a"], principal=SUPERUSER)
+        ctx = deps.AuthContext(principal=SUPERUSER)
         assert deps.require_superuser(ctx) is ctx
 
     def test_jalur_admin_key_tidak_pernah_jadi_superuser(self, dunia):
@@ -190,7 +190,7 @@ class TestGerbangSuperuser:
         Memperlakukannya sebagai superuser akan menjadikan setiap klien
         administrator seluruh sistem."""
         with pytest.raises(Exception) as e:
-            deps.require_superuser(deps.AuthContext(tenant=TENANTS["klien-a"], principal=None))
+            deps.require_superuser(deps.AuthContext(admin_tenant=TENANTS["klien-a"]))
         assert e.value.status_code == 403
 
 

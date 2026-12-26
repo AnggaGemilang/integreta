@@ -155,6 +155,51 @@ def list_tenants() -> list[TenantRecord]:
         return [_record(row) for row in rows]
 
 
+class SlugTaken(ValueError):
+    """Sudah ada tenant dengan slug itu.
+
+    Dibedakan dari kegagalan lain karena ini satu-satunya yang bisa diperbaiki
+    pemanggil dengan memilih nama lain - sisanya bug."""
+
+
+def create(slug: str, display_name: str, **columns) -> TenantRecord:
+    """Tenant baru. Hanya ini jalan membuatnya lewat kode.
+
+    Sebelum ini tidak ada: satu-satunya baris tenant yang pernah ada dibuat oleh
+    migrasi 009, dan klien kedua berarti menulis INSERT dengan tangan.
+
+    Kolom yang tidak disebut dibiarkan memakai DEFAULT dari skema, bukan diisi
+    nilai dari sini - supaya hanya ada satu tempat yang menentukan bawaannya.
+    `slug` tidak ikut UPDATABLE dan memang tidak bisa diubah setelah ini: ia ada
+    di URL webhook yang sudah didaftarkan ke pihak ketiga."""
+    extra = {k: v for k, v in columns.items() if k in UPDATABLE and v is not None}
+
+    names = ["slug", "display_name", *extra]
+    values = [slug, display_name, *extra.values()]
+    placeholders = ", ".join(["%s"] * len(names))
+
+    pool = get_pool()
+    with pool.connection() as conn:
+        # Slug diperiksa oleh UNIQUE di database, bukan dengan SELECT lebih
+        # dulu. Pola "cek lalu insert" punya celah di antara keduanya, dan
+        # satu-satunya yang benar-benar menjamin keunikan memang indexnya.
+        try:
+            row = conn.execute(
+                f"INSERT INTO tenants ({', '.join(names)}) VALUES ({placeholders}) "
+                f"RETURNING {_SELECT}",
+                tuple(values),
+            ).fetchone()
+        except Exception as exc:
+            if "tenants_slug_key" in str(exc) or "duplicate key" in str(exc).lower():
+                raise SlugTaken(f"Tenant '{slug}' sudah ada") from exc
+            raise
+
+    logger.info(
+        "Tenant dibuat | slug=%s | kolom=%s", slug, sorted(set(extra) - _SECRET)
+    )
+    return _record(row)
+
+
 def update(tenant_id: int, changes: dict) -> TenantRecord | None:
     """Change some columns, leaving the rest alone."""
     clean = {k: v for k, v in changes.items() if k in UPDATABLE}

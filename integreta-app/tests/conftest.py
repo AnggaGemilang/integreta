@@ -26,6 +26,7 @@ def lewati_gerbang(slug: str = "default", tenant_id: int = 1) -> None:
     app.dependency_overrides[require_authenticated] = lambda: None
     # Sebagian rute membaca ctx lewat auth_context; isi juga supaya tidak ada
     # yang bergantung pada request.state yang tidak pernah diisi.
-    from app.adapter.rest.deps import auth_context
+    from app.adapter.rest.deps import auth_context, current_tenant
 
-    app.dependency_overrides[auth_context] = lambda: AuthContext(tenant=tenant)
+    app.dependency_overrides[auth_context] = lambda: AuthContext(admin_tenant=tenant)
+    app.dependency_overrides[current_tenant] = lambda: tenant

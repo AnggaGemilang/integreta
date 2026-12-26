@@ -21,28 +21,26 @@ from app.core.port import HrSessionLog, ReportError, ReportExporter, ReportQuery
 logger = logging.getLogger(__name__)
 
 
-#: The report timezone, set once by the composition root from REPORT_TIMEZONE.
-#: Neither the domain nor a use case reads .env for itself.
+#: Dipakai kalau tenant tidak menyebut zona waktunya sendiri.
 DEFAULT_TIMEZONE = "Asia/Jakarta"
-_active_timezone = DEFAULT_TIMEZONE
 
 
-def use_timezone(name: str) -> None:
-    """Called once during composition. A function rather than a config read, so
-    this file can still be exercised without an .env."""
-    global _active_timezone
-    _active_timezone = name or DEFAULT_TIMEZONE
+def _timestamp(value: datetime | None, tz: str) -> str:
+    """Waktu setempat, tanpa akhiran zona.
 
+    Disimpan dalam UTC, dibaca orang yang bekerja dengan WIB. Mencetak UTC
+    mentah membuat setiap pembaca harus mengurangi tujuh jam di kepalanya, dan
+    cepat atau lambat ada yang lupa.
 
-def _timestamp(value: datetime | None) -> str:
-    """Local time, with no zone suffix.
-
-    Stored in UTC, read by people working in WIB. Printing raw UTC would make
-    every reader subtract seven hours in their head, and sooner or later one of
-    them forgets."""
+    Zonanya dioper, bukan dibaca dari variabel modul. Sebelumnya ada
+    `use_timezone()` yang menyetel state global proses, dan artinya tenant
+    TERAKHIR yang dirakit menentukan zona waktu laporan semua tenant. Itu belum
+    terlihat selama hanya CLI ekspor yang memakainya dan semua klien di
+    Asia/Jakarta - tapi superuser yang berpindah-pindah tenant membuatnya hidup,
+    dan gejalanya laporan dengan jam yang salah tanpa error di mana pun."""
     if value is None:
         return ""
-    return value.astimezone(ZoneInfo(_active_timezone)).strftime("%Y-%m-%d %H:%M:%S")
+    return value.astimezone(ZoneInfo(tz or DEFAULT_TIMEZONE)).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _text(value) -> str:
@@ -80,7 +78,9 @@ class Tab:
     name: str
     header: list[str]
     load: Callable[[ReportQuery, int], list[dict]]
-    row: Callable[[dict], list[str]]
+    #: Menerima barisnya DAN zona waktu tenant. Zonanya ikut sebagai argumen
+    #: supaya tidak ada satu pun nilai per-tenant yang tersimpan di modul.
+    row: Callable[[dict, str], list[str]]
 
 
 TABS: dict[str, Tab] = {
@@ -91,9 +91,9 @@ TABS: dict[str, Tab] = {
             "Durasi (detik)", "Jumlah Pertanyaan", "Ditutup Oleh", "Status", "Data Uji",
         ],
         load=lambda q, limit: q.hr_sessions_for_export(limit),
-        row=lambda r: [
+        row=lambda r, tz: [
             _text(r["session_id"]), _text(r["whatsapp"]), _text(r["employee_id"]),
-            _text(r["name"]), _timestamp(r["started_at"]), _timestamp(r["ended_at"]),
+            _text(r["name"]), _timestamp(r["started_at"], tz), _timestamp(r["ended_at"], tz),
             _text(r["duration_seconds"]), _text(r["question_count"]),
             _text(r["ended_by"]), _text(r["status"]), _text(r["is_test"]),
         ],
@@ -106,9 +106,9 @@ TABS: dict[str, Tab] = {
             "Token Jawaban", "Token Berpikir",
         ],
         load=lambda q, limit: q.hr_questions_for_export(limit),
-        row=lambda r: [
+        row=lambda r, tz: [
             _text(r["id"]), _text(r["session_id"]), _text(r["sender_id"]), _text(r["name"]),
-            _timestamp(r["created_at"]), _text(r["question"]), _text(r["answer"]),
+            _timestamp(r["created_at"], tz), _text(r["question"]), _text(r["answer"]),
             _text(r["outcome"]), _text(r["escalated"]), _number(r["top_similarity"]),
             _text(r["model_used"]),
             _text(r["prompt_tokens"]), _text(r["completion_tokens"]),
@@ -122,10 +122,10 @@ TABS: dict[str, Tab] = {
             "Mulai", "Selesai", "Langkah Terakhir", "Jawaban", "Data Uji",
         ],
         load=lambda q, limit: q.lesson_attempts_for_export(limit),
-        row=lambda r: [
+        row=lambda r, tz: [
             _text(r["attempt_id"]), _text(r["whatsapp"]), _text(r["employee_id"]),
             _text(r["name"]), _text(r["lesson_id"]), _text(r["day"]), _text(r["status"]),
-            _timestamp(r["started_at"]), _timestamp(r["completed_at"]), _text(r["current_step"]),
+            _timestamp(r["started_at"], tz), _timestamp(r["completed_at"], tz), _text(r["current_step"]),
             _answers_cell(r["answers"]), _text(r["is_test"]),
         ],
     ),
@@ -141,19 +141,21 @@ class ReportExportUseCase:
         hr_log: HrSessionLog,
         max_rows: int = 5000,
         session_ttl_seconds: int = 1800,
+        timezone: str = DEFAULT_TIMEZONE,
     ) -> None:
         self._queries = queries
         self._exporter = exporter
         self._hr_log = hr_log
         self._max_rows = max_rows
         self._session_ttl_seconds = session_ttl_seconds
+        self._timezone = timezone or DEFAULT_TIMEZONE
 
     def build_rows(self, tab: Tab, limit: int) -> list[list[str]]:
         """Read one tab's data and turn it into text rows.
 
         Separated from sending so the shape of the report can be inspected and
         tested with no export destination at all."""
-        return [tab.row(r) for r in tab.load(self._queries, limit)]
+        return [tab.row(r, self._timezone) for r in tab.load(self._queries, limit)]
 
     def export(
         self, tab_names: list[str] | None = None, *, limit: int | None = None

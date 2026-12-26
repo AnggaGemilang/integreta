@@ -27,10 +27,26 @@ class TestFormatting:
     def test_timestamps_use_the_report_timezone(self):
         # Stored in UTC, read by people working in WIB.
         utc = datetime(2026, 12, 25, 9, 56, 33, tzinfo=timezone.utc)
-        assert _timestamp(utc) == "2026-12-25 16:56:33"
+        assert _timestamp(utc, "Asia/Jakarta") == "2026-12-25 16:56:33"
 
     def test_a_missing_timestamp_becomes_an_empty_cell(self):
-        assert _timestamp(None) == ""
+        assert _timestamp(None, "Asia/Jakarta") == ""
+
+    def test_setiap_tenant_memakai_zonanya_sendiri(self):
+        """Zonanya dioper, bukan state modul.
+
+        Sebelumnya ada use_timezone() yang menyetel variabel global proses,
+        jadi tenant TERAKHIR yang dirakit menentukan zona waktu laporan semua
+        tenant. Dua pemanggilan berurutan di bawah ini akan menghasilkan jam
+        yang sama kalau globalnya kembali."""
+        utc = datetime(2026, 12, 25, 9, 56, 33, tzinfo=timezone.utc)
+        assert _timestamp(utc, "Asia/Jakarta") == "2026-12-25 16:56:33"
+        assert _timestamp(utc, "Asia/Jayapura") == "2026-12-25 18:56:33"
+        assert _timestamp(utc, "UTC") == "2026-12-25 09:56:33"
+
+    def test_zona_kosong_jatuh_ke_bawaan(self):
+        utc = datetime(2026, 12, 25, 9, 56, 33, tzinfo=timezone.utc)
+        assert _timestamp(utc, "") == "2026-12-25 16:56:33"
 
     def test_booleans_read_as_words(self):
         assert (_text(True), _text(False)) == ("ya", "tidak")
@@ -62,12 +78,12 @@ class TestSheetShape:
     @pytest.mark.parametrize("tab_name", sorted(TABS))
     def test_row_width_matches_the_header(self, tab_name):
         empty = dict.fromkeys(self.KOLOM[tab_name])
-        assert len(TABS[tab_name].row(empty)) == len(TABS[tab_name].header)
+        assert len(TABS[tab_name].row(empty, "Asia/Jakarta")) == len(TABS[tab_name].header)
 
     @pytest.mark.parametrize("tab_name", sorted(TABS))
     def test_an_empty_row_does_not_raise(self, tab_name):
         empty = dict.fromkeys(self.KOLOM[tab_name])
-        assert all(isinstance(sel, str) for sel in TABS[tab_name].row(empty))
+        assert all(isinstance(sel, str) for sel in TABS[tab_name].row(empty, "Asia/Jakarta"))
 
 
 class FakeExporter:
@@ -111,7 +127,7 @@ def export_harness(monkeypatch):
         {"UJI": Tab(
             name="UJI", header=["N"],
             load=lambda q, limit: q.load(limit),
-            row=lambda r: [_text(r["n"])],
+            row=lambda r, tz: [_text(r["n"])],
         )},
     )
     queries, destination, hr_log = FakeReportQuery(), FakeExporter(), FakeHrSessionLog()

@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapter.rest.deps import require_authenticated
-from app.adapter.rest.routes import agents, broadcasts, chat, conversations, documents, health, registered_numbers, sessions, webhook
+from app.adapter.rest.routes import agents, broadcasts, chat, conversations, documents, health, registered_numbers, sessions, tenants, webhook
 from app.infra.config import get_settings
 from app.infra.logging_config import setup_logging
 
@@ -52,3 +52,4 @@ app.include_router(chat.router)
 app.include_router(sessions.router)
 app.include_router(conversations.router)
 app.include_router(registered_numbers.router)
+app.include_router(tenants.router)

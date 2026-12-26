@@ -25,8 +25,8 @@ tests/test_tenant_isolation.py, which reads the SQL.
 """
 
 import logging
+import time
 from dataclasses import dataclass
-from functools import lru_cache
 
 from app.adapter.file.document_reader import LocalDocumentReader
 from app.adapter.http.media_fetcher import HttpMediaFetcher, MediaRules
@@ -63,7 +63,7 @@ from app.core.usecase.ingestion import ChunkSettings, IngestionUseCase
 from app.core.usecase.lesson import LessonUseCase
 from app.core.usecase.lesson_grading import LessonGrader
 from app.core.usecase.rag import RagSettings, RagUseCase
-from app.core.usecase.report_export import ReportExportUseCase, use_timezone
+from app.core.usecase.report_export import ReportExportUseCase
 from app.core.usecase.voice_note import VoiceNoteUseCase
 from app.infra.config import Settings, get_settings
 
@@ -138,11 +138,6 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
     settings = settings or get_settings()
     rules = format_rules(tenant)
     test_numbers = tenant.test_numbers
-
-    # Report formatting is process-wide state, so with several tenants the last
-    # one assembled wins. Harmless while every client runs on Asia/Jakarta, and
-    # the day one does not, this is the line that has to change.
-    use_timezone(tenant.report_timezone)
 
     llm = OpenRouterClient(
         config=LlmConfig(
@@ -250,6 +245,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
             hr_log=hr_log,
             max_rows=settings.report_max_rows,
             session_ttl_seconds=tenant.session_ttl_seconds,
+            timezone=tenant.report_timezone,
         ),
         whatsapp=build_provider(whatsapp_config(tenant, settings)),
         agents=agents,
@@ -263,26 +259,53 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
     )
 
 
-@lru_cache(maxsize=32)
+#: Berapa lama satu container dipakai ulang sebelum dirakit ulang dari baris
+#: tenant yang sekarang.
+#:
+#: Dulu ini @lru_cache, yang tidak pernah basi. Masalahnya bukan di API - di
+#: sana PATCH tenant bisa memanggil reset_containers() langsung - melainkan di
+#: WORKER: ia proses terpisah, cache-nya sendiri, dan tidak ikut dibersihkan
+#: oleh apa pun yang terjadi di API. Gejalanya "saya ganti token Green API,
+#: dapat 200, tapi pesan WhatsApp masih dikirim pakai token lama", tanpa error
+#: di mana pun, sampai worker kebetulan di-restart.
+#:
+#: 60 detik dipilih supaya tidak perlu ada pesan antar-proses sama sekali.
+#: Mengganti setelan tenant lalu menunggu semenit jauh lebih mudah dijelaskan
+#: daripada Redis pub/sub yang harus benar di dua tempat.
+CONTAINER_TTL_SECONDS = 60
+
+_containers: dict[int, tuple[float, Container]] = {}
+
+
 def container(tenant_id: int) -> Container:
     """The assembly this process uses for one tenant. Built once, then reused.
 
     There is deliberately no zero-argument form. A caller that has not resolved
     a tenant has nothing sensible to be given, and a default would be a quiet
-    way to read or write the wrong client's data.
+    way to read or write the wrong client's data."""
+    now = time.monotonic()
+    cached = _containers.get(tenant_id)
+    if cached is not None and now - cached[0] < CONTAINER_TTL_SECONDS:
+        return cached[1]
 
-    The tenant row is read once per cache entry, so editing a tenant's settings
-    does not reach a running process until reset_containers() is called or the
-    process restarts - and that is every API and worker container."""
     tenant = tenant_repository.get_by_id(tenant_id)
     if tenant is None:
+        # Dibuang dari cache juga: tenant yang dihapus tidak boleh terus
+        # dilayani oleh salinan lama sampai TTL-nya habis.
+        _containers.pop(tenant_id, None)
         raise UnknownTenant(f"No tenant with id {tenant_id}")
+
+    assembled = build(tenant)
+    _containers[tenant_id] = (now, assembled)
     logger.info("Container built | tenant=%s (%s)", tenant.slug, tenant.id)
-    return build(tenant)
+    return assembled
 
 
 def reset_containers() -> None:
     """Drop every assembled container so the next message rebuilds from the
-    current tenant rows. Call after editing a tenant."""
-    container.cache_clear()
+    current tenant rows. Call after editing a tenant.
+
+    Hanya berlaku untuk PROSES INI. Worker punya cache sendiri dan tidak ikut
+    bersih - itulah yang ditangani CONTAINER_TTL_SECONDS di atas."""
+    _containers.clear()
     logger.info("Containers cleared")

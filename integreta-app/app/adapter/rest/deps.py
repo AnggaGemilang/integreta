@@ -56,12 +56,24 @@ TENANT_HEADER = "X-Tenant-Slug"
 
 @dataclass(frozen=True)
 class AuthContext:
-    """Hasil satu kali kerja autentikasi, dipakai ulang sepanjang permintaan."""
+    """Siapa pengirim permintaan ini. Belum tentu tenant apa.
 
-    tenant: TenantRecord
+    Autentikasi dan pemilihan tenant SENGAJA dipisah. Menggabungkannya tampak
+    lebih ringkas - satu dependency, satu kali kerja - tapi membuat superuser
+    wajib menyebut tenant untuk setiap permintaan, termasuk GET /tenants, yaitu
+    halaman yang dibuka justru SEBELUM ada tenant yang dipilih. Jadi gerbang
+    hanya memastikan 'siapa', dan 'tenant mana' baru ditanyakan oleh rute yang
+    memang butuh - lihat current_tenant()."""
+
     #: None berarti permintaan ini masuk lewat X-Admin-Key, bukan lewat token.
     #: Hilang dengan sendirinya di Fase 5.
     principal: Principal | None = None
+    #: Tenant pemilik kunci, hanya untuk jalur X-Admin-Key. Kunci itu sendiri
+    #: yang menentukan tenantnya, jadi tidak ada yang perlu dipilih.
+    admin_tenant: TenantRecord | None = None
+    #: Nilai X-Tenant-Slug apa adanya, belum diperiksa. Yang memeriksanya
+    #: current_tenant(), karena di sanalah artinya bergantung pada peran.
+    header_slug: str | None = None
 
     @property
     def actor(self) -> str:
@@ -175,16 +187,18 @@ def require_authenticated(
         return
 
     if authorization and authorization.lower().startswith("bearer "):
-        principal = _from_bearer(authorization[7:].strip())
-        tenant = _tenant_for(principal, x_tenant_slug)
-        ctx = AuthContext(tenant=tenant, principal=principal)
+        ctx = AuthContext(
+            principal=_from_bearer(authorization[7:].strip()),
+            header_slug=x_tenant_slug,
+        )
     elif x_admin_key:
-        # Jalur lama. get_by_admin_key sudah menyaring is_active sendiri.
+        # Jalur lama. get_by_admin_key sudah menyaring is_active sendiri, dan
+        # kuncinya sendiri yang menentukan tenantnya - tidak ada yang dipilih.
         tenant = tenant_repository.get_by_admin_key(x_admin_key)
         if tenant is None:
             logger.warning("X-Admin-Key tidak dikenal | path=%s", request.url.path)
             raise _unauthorised()
-        ctx = AuthContext(tenant=tenant, principal=None)
+        ctx = AuthContext(admin_tenant=tenant)
     else:
         raise _unauthorised()
 
@@ -193,8 +207,8 @@ def require_authenticated(
     # log saat cache container meleset - jadi setelah permintaan pertama tidak
     # ada catatan sama sekali tentang siapa menyentuh apa.
     logger.info(
-        "%s %s | aktor=%s | tenant=%s | superuser=%s",
-        request.method, request.url.path, ctx.actor, tenant.slug,
+        "%s %s | aktor=%s | superuser=%s",
+        request.method, request.url.path, ctx.actor,
         ctx.principal.is_superuser if ctx.principal else False,
     )
 
@@ -210,13 +224,24 @@ def auth_context(request: Request) -> AuthContext:
     return ctx
 
 
-def tenant_container(ctx: AuthContext = Depends(auth_context)) -> Container:
+def current_tenant(ctx: AuthContext = Depends(auth_context)) -> TenantRecord:
+    """Tenant yang datanya sedang diminta.
+
+    Hanya dipanggil oleh rute yang memang bekerja di dalam satu tenant. Rute
+    yang bekerja DI ATAS tenant (/tenants) tidak memakainya sama sekali, jadi
+    superuser tidak perlu memilih tenant lebih dulu untuk membukanya."""
+    if ctx.admin_tenant is not None:
+        return ctx.admin_tenant
+    return _tenant_for(ctx.principal, ctx.header_slug)
+
+
+def tenant_container(tenant: TenantRecord = Depends(current_tenant)) -> Container:
     """Dunia yang sudah dirakit untuk tenant pada permintaan ini.
 
     Rute memakai ini, bukan memanggil container() sendiri, supaya "tenant mana"
     diputuskan satu kali di sini - bukan diulang, dan diulang dengan benar, di
     setiap handler."""
-    return container(ctx.tenant.id)
+    return container(tenant.id)
 
 
 def require_superuser(ctx: AuthContext = Depends(auth_context)) -> AuthContext:
