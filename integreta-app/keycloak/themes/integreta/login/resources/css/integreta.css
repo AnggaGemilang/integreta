@@ -93,7 +93,7 @@ body.login-pf {
    seperti halaman login yang digambar Next untuk layar galat. */
 .pf-v5-c-login__container {
   grid-template-areas: "header" "main" "footer";
-  grid-template-columns: minmax(0, 25rem);
+  grid-template-columns: minmax(0, 30rem);
   justify-content: center;
   row-gap: 1.25rem;
 }
@@ -162,6 +162,32 @@ body.login-pf {
   color: var(--fg);
 }
 
+/* Lebih lapang dari bawaan PatternFly, yang dirancang untuk kartu sempit.
+   Padding naik di sini, bukan di .pf-v5-c-login__container, supaya lebar
+   kartunya (ditentukan di atas) dan jarak isinya diatur satu-satu - menaikkan
+   keduanya lewat satu aturan membuat salah satunya ikut berubah tanpa sengaja
+   kalau salah satu dipindah nanti. */
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  padding-left: 2.5rem;
+  padding-right: 2.5rem;
+}
+
+.pf-v5-c-login__main-header {
+  padding-top: 2.5rem;
+}
+
+.pf-v5-c-login__main-body {
+  padding-top: 1.75rem;
+  padding-bottom: 2.5rem;
+}
+
+/* Jarak antar kelompok isian (label+kolom), bawaannya terasa rapat di kartu
+   selebar ini. */
+.pf-v5-c-form__group + .pf-v5-c-form__group {
+  margin-top: 1.25rem;
+}
+
 /* --- isian -------------------------------------------------------------- */
 
 .pf-v5-c-form__label-text {
@@ -175,12 +201,25 @@ body.login-pf {
   border: 1px solid var(--border) !important;
   border-radius: 0.5rem !important;
   color: var(--fg) !important;
+  /* Bawaan PatternFly ramping (dirancang untuk formulir padat); di sini
+     kolomnya satu-satunya hal yang disentuh orang, jadi dibuat lebih tinggi
+     dan nyaman diketuk - terutama di layar sentuh. */
+  min-height: 3rem !important;
+  font-size: 1rem !important;
 }
 
 .pf-v5-c-form-control > input,
 .pf-v5-c-form-control input {
   background: transparent !important;
   color: var(--fg) !important;
+  padding-top: 0.625rem !important;
+  padding-bottom: 0.625rem !important;
+  font-size: 1rem !important;
+}
+
+input::placeholder {
+  color: var(--fg-subtle) !important;
+  opacity: 1 !important;
 }
 
 /* Garis bawah tebal bawaan PatternFly pada isian. Tanpa ini ada sisa garis
@@ -220,6 +259,11 @@ body.login-pf {
   color: var(--primary-fg) !important;
   border-radius: 0.5rem !important;
   font-weight: 500;
+  /* Tinggi disamakan dengan kolom isian di atasnya (min-height: 3rem), supaya
+     tombolnya tidak terlihat lebih kurus dari yang diisinya. */
+  min-height: 3rem !important;
+  font-size: 1rem !important;
+  margin-top: 0.5rem;
 }
 
 .pf-v5-c-button.pf-m-primary:hover {
