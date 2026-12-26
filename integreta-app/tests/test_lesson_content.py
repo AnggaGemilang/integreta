@@ -108,7 +108,7 @@ class TestBranching:
 
 
 class TestSystemKeywordClashes:
-    @pytest.mark.parametrize("kata", ["SUDAH", "MULAI", "KIRIM"])
+    @pytest.mark.parametrize("kata", ["SUDAH", "KIRIM"])
     def test_a_clashing_option_is_rejected(self, kata):
         # The router intercepts that message; it never reaches the lesson.
         with pytest.raises(LessonContentError, match="clash with system"):
@@ -119,7 +119,7 @@ class TestSystemKeywordClashes:
                 {"id": "b", "send": [{"type": "text", "text": "y"}]},
             ]))
 
-    @pytest.mark.parametrize("kata", ["SUDAH", "MULAI", "KIRIM"])
+    @pytest.mark.parametrize("kata", ["SUDAH", "KIRIM"])
     def test_a_clashing_keyword_is_rejected(self, kata):
         # A step waiting on an intercepted word can never be answered, and the
         # lesson becomes unfinishable. For a long time only choice options were
@@ -132,14 +132,46 @@ class TestSystemKeywordClashes:
             ]))
 
     def test_extra_whitespace_does_not_smuggle_a_keyword_through(self):
-        # The router normalises before matching, so "TANYA  HR" arrives as
+        # The router normalises before matching, so "tanya  hr" arrives as
         # "TANYA HR" and is intercepted just the same.
         with pytest.raises(LessonContentError, match="clash with system"):
-            parse_lesson(lesson(steps=[
+            parse_lesson(
+                lesson(steps=[
+                    {"id": "a", "send": [{"type": "text", "text": "x"}],
+                     "expect": {"kind": "keyword", "keyword": "tanya  hr"}, "next": "b"},
+                    {"id": "b", "send": [{"type": "text", "text": "y"}]},
+                ]),
+                reserved=["TANYA HR"],
+            )
+
+    @pytest.mark.parametrize("kata", ["MULAI", "ADAPTIF", "TANYA HR"])
+    def test_another_agents_trigger_is_rejected(self, kata):
+        """Trigger adalah data sekarang, jadi daftar kata yang disela bukan lagi
+        tetapan - ia datang dari agent lain yang aktif di tenant yang sama.
+
+        Tanpa aturan ini, menerbitkan agent B bisa diam-diam membuat satu langkah
+        di agent A tidak bisa dijawab selamanya."""
+        with pytest.raises(LessonContentError, match="clash with system"):
+            parse_lesson(
+                lesson(steps=[
+                    {"id": "a", "send": [{"type": "text", "text": "x"}],
+                     "expect": {"kind": "keyword", "keyword": kata}, "next": "b"},
+                    {"id": "b", "send": [{"type": "text", "text": "y"}]},
+                ]),
+                reserved=[kata],
+            )
+
+    def test_a_word_no_agent_claims_is_fine(self):
+        # LANJUT dipakai lesson 1 sebagai jawaban langkah. Selama tidak ada
+        # agent yang memakainya sebagai trigger, itu sah.
+        parse_lesson(
+            lesson(steps=[
                 {"id": "a", "send": [{"type": "text", "text": "x"}],
-                 "expect": {"kind": "keyword", "keyword": "tanya  hr"}, "next": "b"},
+                 "expect": {"kind": "keyword", "keyword": "LANJUT"}, "next": "b"},
                 {"id": "b", "send": [{"type": "text", "text": "y"}]},
-            ]))
+            ]),
+            reserved=["MULAI", "ADAPTIF"],
+        )
 
 
 class TestWhatsAppFormatRules:
@@ -215,9 +247,15 @@ class TestRealContentLoads:
         lessons = load_all()
         assert set(lessons) >= {"LESSON_01", "LESSON_02"}
 
-    def test_catalog_finds_lessons_by_their_trigger(self):
-        from app.adapter.content import lesson_catalog
+    def test_the_shipped_triggers_are_what_the_seed_will_register(self):
+        """Berkas JSON ini sekarang data benih, bukan sumber kebenaran runtime.
 
-        lesson_catalog.reload()
-        assert lesson_catalog.find_by_trigger("MULAI").lesson_id == "LESSON_01"
-        assert lesson_catalog.find_by_trigger("ADAPTIF").lesson_id == "LESSON_02"
+        scripts/seed_agents.py membacanya lewat load_all() lalu menuliskannya
+        sebagai baris agent. Yang dijaga di sini adalah trigger-nya tidak
+        berubah diam-diam: mengubahnya berarti mengubah kata yang diketik
+        peserta."""
+        from app.core.domain.lesson_content import load_all
+
+        by_trigger = {l.trigger: l.lesson_id for l in load_all().values()}
+        assert by_trigger["MULAI"] == "LESSON_01"
+        assert by_trigger["ADAPTIF"] == "LESSON_02"

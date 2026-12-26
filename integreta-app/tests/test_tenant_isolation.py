@@ -23,9 +23,13 @@ import pytest
 
 POSTGRES = Path(__file__).resolve().parent.parent / "app" / "adapter" / "postgres"
 
-#: Tables whose rows belong to one tenant. `tenants` itself is not here - it is
-#: what resolves a tenant, so it is the one table read without one.
+#: Tables whose rows belong to one tenant. Two tables are deliberately absent:
+#: `tenants`, which is what resolves a tenant and so is the one table read
+#: without one; and `agent_versions`, which carries no tenant_id at all - it is
+#: reached only through an agent_id that a tenant-filtered query already
+#: returned, and the foreign key makes any other route impossible.
 SCOPED_TABLES = (
+    "agents",
     "documents",
     "document_chunks",
     "conversation_logs",

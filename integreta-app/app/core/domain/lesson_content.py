@@ -2,7 +2,9 @@ import json
 import logging
 from pathlib import Path
 
-from app.core.domain.keyword_router import normalize
+from collections.abc import Collection
+
+from app.core.domain.keyword_router import SystemKeyword, normalize
 from app.core.domain.lesson import FALLBACK, Lesson
 
 logger = logging.getLogger(__name__)
@@ -13,10 +15,16 @@ logger = logging.getLogger(__name__)
 _PACKAGE_ROOT = Path(__file__).resolve().parents[2]   # .../app
 CONTENT_DIR = _PACKAGE_ROOT.parent / "content" / "lessons"
 
-# Keywords the router handles at session level. Content must not use them as
-# choice answers, because those messages are intercepted first and never reach
-# the lesson engine.
-SYSTEM_KEYWORDS = {"MULAI", "ADAPTIF", "TANYA HR", "SUDAH", "KIRIM"}
+# Keywords the router handles at session level. Content must not wait on them,
+# because those messages are intercepted first and never reach the lesson
+# engine.
+#
+# This used to also list MULAI, ADAPTIF and TANYA HR - a second hardcoded copy
+# of the router's enum that had to be kept in step with it by hand. Those are
+# agent triggers now, so they are data: pass them in through `reserved`, which
+# the write path fills from the enabled agents of the tenant being published
+# to. What stays here is only what belongs to the session itself.
+SYSTEM_KEYWORDS = {k.value for k in SystemKeyword}
 
 #: Where the participant's answer is spliced into the grader prompt.
 ANSWER_PLACEHOLDER = "{{jawaban}}"
@@ -26,13 +34,62 @@ class LessonContentError(ValueError):
     """The lesson definition is invalid. The message names the offending step."""
 
 
-def _problems(lesson: Lesson) -> list[str]:
+#: Shortest trigger that may be registered. Two characters would let an admin
+#: claim "A" or "B", and every multiple-choice answer in every other flow would
+#: silently start that agent instead of being answered.
+MIN_TRIGGER_LENGTH = 3
+
+
+def trigger_problems(trigger: str, taken: Collection[str] = ()) -> list[str]:
+    """Why this trigger cannot be used, if it cannot.
+
+    Trigger hygiene stopped being cosmetic when triggers became data. Routing
+    checks an incoming message against every enabled trigger BEFORE handing it
+    to the agent the participant is inside, which is what makes switching flows
+    work from anywhere. The same rule means a careless trigger silently eats
+    other flows' answers: name an agent "YA" and every free-text answer in
+    lesson 2 that happens to be "ya" launches it instead.
+
+    :param taken: triggers already in use by the tenant's other enabled agents.
+    """
+    from app.core.domain.lesson_engine import is_meaningful
+
+    word = normalize(trigger)
+    problems: list[str] = []
+
+    if len(word) < MIN_TRIGGER_LENGTH:
+        problems.append(
+            f"trigger '{trigger}' terlalu pendek (minimal {MIN_TRIGGER_LENGTH} karakter) - "
+            f"kata sependek itu akan menelan jawaban pilihan di alur lain"
+        )
+    if word in SYSTEM_KEYWORDS:
+        problems.append(
+            f"trigger '{trigger}' adalah kata sistem - pesan itu ditangani sesi, "
+            f"jadi agent ini tidak akan pernah dimulai"
+        )
+    if not is_meaningful(word):
+        problems.append(
+            f"trigger '{trigger}' adalah kata isian umum - peserta mengetiknya "
+            f"tanpa bermaksud memulai apa pun"
+        )
+    if word in {normalize(t) for t in taken}:
+        problems.append(f"trigger '{trigger}' sudah dipakai agent lain yang aktif")
+
+    return problems
+
+
+def _problems(lesson: Lesson, reserved: Collection[str] = ()) -> list[str]:
     """Collect EVERY problem rather than stopping at the first one.
 
     Content is usually edited by non-technical people. Fixing one mistake only
-    to be shown the next one, over and over, is miserable."""
+    to be shown the next one, over and over, is miserable.
+
+    :param reserved: words that would be intercepted before reaching this flow -
+        the triggers of the tenant's other enabled agents. Normalised here, so
+        callers may pass raw trigger text."""
     problems: list[str] = []
     steps = lesson.step_map()
+    intercepted = SYSTEM_KEYWORDS | {normalize(word) for word in reserved}
 
     if len(steps) != len(lesson.steps):
         seen, duplicates = set(), set()
@@ -60,7 +117,7 @@ def _problems(lesson: Lesson) -> list[str]:
             awaited = {normalize(o) for o in s.expect.options}
             if s.expect.keyword:
                 awaited.add(normalize(s.expect.keyword))
-            clashes = awaited & SYSTEM_KEYWORDS
+            clashes = awaited & intercepted
             if clashes:
                 problems.append(
                     f"step '{s.id}': answers {sorted(clashes)} clash with system "
@@ -142,12 +199,12 @@ def _reachable(lesson: Lesson) -> set[str]:
     return reached
 
 
-def parse_lesson(data: dict) -> Lesson:
+def parse_lesson(data: dict, reserved: Collection[str] = ()) -> Lesson:
     """Validate one lesson definition.
 
     Raises LessonContentError listing EVERY problem found."""
     lesson = Lesson.model_validate(data)
-    problems = _problems(lesson)
+    problems = _problems(lesson, reserved)
     if problems:
         raise LessonContentError(
             f"Lesson definition '{lesson.lesson_id}' is invalid:\n"

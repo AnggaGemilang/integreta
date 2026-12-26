@@ -28,12 +28,12 @@ import logging
 from dataclasses import dataclass
 from functools import lru_cache
 
-from app.adapter.content import lesson_catalog
 from app.adapter.file.document_reader import LocalDocumentReader
 from app.adapter.http.media_fetcher import HttpMediaFetcher, MediaRules
 from app.adapter.llm import voyage_client
 from app.adapter.llm.openrouter_client import LlmConfig, OpenRouterClient
 from app.adapter.postgres import tenant_repository
+from app.adapter.postgres.agent_repository import AgentRepository
 from app.adapter.postgres.employee_repository import EmployeeRepository
 from app.adapter.postgres.export_repository import ExportRepository
 from app.adapter.postgres.hr_session_repository import HrSessionRepository
@@ -48,6 +48,7 @@ from app.adapter.whatsapp import WhatsAppConfig, build_provider
 from app.core.domain.hr_prompt import PromptOptions
 from app.core.domain.outgoing_text import FormatRules
 from app.core.port import (
+    AgentCatalog,
     ConversationLog,
     EmployeeDirectory,
     HrSessionLog,
@@ -93,6 +94,7 @@ class Container:
     reports: ReportExportUseCase
     whatsapp: WhatsAppProvider
 
+    agents: AgentCatalog
     employees: EmployeeDirectory
     sessions: SessionStore
     conversations: ConversationLog
@@ -159,6 +161,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
         ),
     )
 
+    agents = AgentRepository(tenant.id)
     employees = EmployeeRepository(tenant.id)
     attempts = LessonRepository(tenant.id)
     hr_log = HrSessionRepository(tenant.id)
@@ -199,7 +202,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
     lesson = LessonUseCase(
         attempts=attempts,
         employees=employees,
-        catalog=lesson_catalog,
+        catalog=agents,
         grader=LessonGrader(
             llm=llm,
             rules=rules,
@@ -215,6 +218,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
         hr_log=hr_log,
         conversations=conversations,
         lesson=lesson,
+        agents=agents,
         rag=rag,
         voice=voice,
         rules=rules,
@@ -244,6 +248,7 @@ def build(tenant: TenantRecord, settings: Settings | None = None) -> Container:
             session_ttl_seconds=tenant.session_ttl_seconds,
         ),
         whatsapp=build_provider(whatsapp_config(tenant, settings)),
+        agents=agents,
         employees=employees,
         sessions=sessions,
         conversations=conversations,

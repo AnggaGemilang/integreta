@@ -52,16 +52,39 @@ class SessionRepository:
         as a RAG question."""
         return get_redis_sync().exists(self._key(sender_id)) == 1
 
-    def start_session(self, sender_id: str) -> None:
-        """Start a new, empty session.
+    def start_session(self, sender_id: str, agent_slug: str | None = None) -> None:
+        """Start a new, empty session for one agent.
 
         Called at greeting time rather than when a question is answered, so the
         TTL clock starts at the first message rather than at the first RAG
-        answer."""
+        answer.
+
+        The agent travels in the session value because this is what routing
+        actually reads on every message - the hr_sessions row in Postgres is
+        the durable trace, never consulted to decide where a participant is.
+        Without it two rag agents would be indistinguishable at runtime."""
         get_redis_sync().set(
-            self._key(sender_id), json.dumps({"history": []}), ex=self._ttl
+            self._key(sender_id),
+            json.dumps({"history": [], "agent": agent_slug}),
+            ex=self._ttl,
         )
-        logger.info("New session started | sender=%s | ttl=%ds", sender_id, self._ttl)
+        logger.info(
+            "New session started | sender=%s | agent=%s | ttl=%ds",
+            sender_id, agent_slug, self._ttl,
+        )
+
+    def active_agent(self, sender_id: str) -> str | None:
+        """The slug of the rag agent this number is in, or None.
+
+        None also covers a session written before agents existed: it expires
+        within the TTL, and the visible effect is one extra greeting."""
+        raw = get_redis_sync().get(self._key(sender_id))
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw).get("agent")
+        except (TypeError, ValueError):
+            return None
 
     def get_session(self, sender_id: str) -> SessionData:
         raw = get_redis_sync().get(self._key(sender_id))
@@ -82,7 +105,12 @@ class SessionRepository:
         session.history = session.history[-(self._max_history_turns * 2):]
         get_redis_sync().set(
             self._key(sender_id),
-            json.dumps({"history": [t.model_dump() for t in session.history]}),
+            json.dumps({
+                "history": [t.model_dump() for t in session.history],
+                # Carried through every write: losing it mid-conversation would
+                # drop the participant out of their agent without a word.
+                "agent": self.active_agent(sender_id),
+            }),
             ex=self._ttl,
         )
         logger.trace(

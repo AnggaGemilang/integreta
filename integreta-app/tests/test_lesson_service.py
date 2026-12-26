@@ -61,13 +61,15 @@ class FakeAttemptStore:
         return None
 
     def start_attempt(self, whatsapp, lesson_id, first_step, employee_id=None,
-                      day=None, is_test=False):
+                      day=None, is_test=False, agent_id=None, agent_version=None):
         self.started.append(
             {"whatsapp": whatsapp, "lesson_id": lesson_id, "first_step": first_step,
-             "employee_id": employee_id, "day": day, "is_test": is_test}
+             "employee_id": employee_id, "day": day, "is_test": is_test,
+             "agent_id": agent_id, "agent_version": agent_version}
         )
         return {"attempt_id": "UJI_01-a", "lesson_id": lesson_id,
-                "current_step": first_step, "answers": {}, "retry_count": 0}
+                "current_step": first_step, "answers": {}, "retry_count": 0,
+                "agent_id": agent_id, "agent_version": agent_version}
 
     def save_progress(self, attempt_id, current_step, answers, retry_count=0):
         self.saved.append((attempt_id, current_step, answers, retry_count))
@@ -88,18 +90,18 @@ class FakeEmployeeDirectory:
         return True
 
 
-class FakeLessonCatalog:
+class FakeAgentCatalog:
+    """Hanya setengah "muat config" yang dipakai use case ini.
+
+    Pencarian trigger tidak ada lagi di sini: router yang mencocokkannya, lalu
+    mengoper agent-nya ke bawah. Mencarinya dua kali adalah dua peluang untuk
+    berselisih."""
+
     def __init__(self, lesson):
         self._lesson = lesson
 
-    def find_by_trigger(self, text):
-        return self._lesson if text.strip().upper() == "MULAI" else None
-
-    def get(self, lesson_id):
-        return self._lesson if lesson_id == self._lesson.lesson_id else None
-
-    def reload(self):
-        pass
+    def lesson_at(self, agent_id, version):
+        return self._lesson
 
 
 class FakeGrader:
@@ -116,13 +118,14 @@ class FakeGrader:
 @pytest.fixture
 def store(lesson):
     attempts, employees = FakeAttemptStore(), FakeEmployeeDirectory()
-    katalog = FakeLessonCatalog(lesson)
+    katalog = FakeAgentCatalog(lesson)
 
     class Assembled:
         def __init__(self):
             self.attempts = attempts
             self.employees = employees
             self.katalog = katalog
+            self.lesson = lesson
             self.test_numbers = set()
 
         @property
@@ -153,13 +156,16 @@ def store(lesson):
 
 
 def _attempt(step: str, answers: dict | None = None, retry: int = 0) -> dict:
+    # agent_id/agent_version memaku percobaan ini ke versi alur tempat ia
+    # dimulai, jadi penunjuk current_step tidak bisa basi karena admin menyimpan.
     return {"attempt_id": "UJI_01-a", "lesson_id": "UJI_01", "current_step": step,
-            "answers": answers or {}, "retry_count": retry}
+            "answers": answers or {}, "retry_count": retry,
+            "agent_id": 7, "agent_version": 1}
 
 
 class TestStart:
     def test_the_attempt_records_the_step_being_waited_on(self, store):
-        result = store.usecase.start("628111", "MULAI")
+        result = store.usecase.start("628111", store.lesson)
         assert result.status == "lesson_started"
         # What is recorded is the step that WAITS for an answer, not the first
         # one, which merely sends messages.
@@ -168,19 +174,19 @@ class TestStart:
     def test_the_employee_id_is_recorded_too(self, store):
         # StepResult pelajaran harus tetap menempel pada orangnya walaupun nanti
         # nomornya ganti atau dinonaktifkan.
-        store.usecase.start("628111", "MULAI")
+        store.usecase.start("628111", store.lesson)
         assert store.started[0]["employee_id"] == "LEN-007"
 
     def test_internal_numbers_are_marked_as_test_data(self, store):
         # Our own trials must not count as participants in the report. Marked
         # when the attempt is created, not filtered at report time.
         store.test_numbers = {"628111"}
-        store.usecase.start("628111", "MULAI")
-        store.usecase.start("628999", "MULAI")
+        store.usecase.start("628111", store.lesson)
+        store.usecase.start("628999", store.lesson)
         assert [d["is_test"] for d in store.started] == [True, False]
 
     def test_an_unknown_trigger_creates_no_attempt(self, store):
-        result = store.usecase.start("628111", "MULAI KELAS")
+        result = store.usecase.start("628111", None)
         assert result.status == "answered"
         assert store.started == []
         assert "belum tersedia" in result.reply
@@ -221,7 +227,7 @@ class TestAnswer:
     def test_missing_content_is_answered_not_raised(self, store):
         # Content changed while a participant was working. They must not be
         # left in silence, and the process must not fail.
-        store.katalog.get = lambda lid: None
+        store.katalog.lesson_at = lambda agent_id, version: None
         result = store.usecase.answer("628111", _attempt("QUIZ"), "A")
         assert result.status == "answered"
         assert "MULAI" in result.reply
@@ -240,7 +246,7 @@ class TestReplyShape:
         assert "Soal 1" in result.reply and "Pilih A atau B." in result.reply
 
     def test_a_system_message_carries_no_message_list(self, store):
-        store.katalog.get = lambda lid: None
+        store.katalog.lesson_at = lambda agent_id, version: None
         result = store.usecase.answer("628111", _attempt("QUIZ"), "A")
         assert result.messages == []
         assert result.outgoing()[0].text == result.reply

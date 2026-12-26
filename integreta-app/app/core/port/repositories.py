@@ -14,7 +14,9 @@ branch.
 
 from typing import Any, Protocol
 
+from app.core.domain.agent import AgentRef, RagConfig
 from app.core.domain.chat import LlmUsage, RetrievedChunk, SessionData
+from app.core.domain.keyword_router import Registry
 from app.core.domain.lesson import Lesson
 
 
@@ -28,7 +30,9 @@ class SessionStore(Protocol):
     """
 
     def session_exists(self, sender_id: str) -> bool: ...
-    def start_session(self, sender_id: str) -> None: ...
+    def start_session(self, sender_id: str, agent_slug: str | None = None) -> None: ...
+    #: Slug of the rag agent this number is in, read on every message.
+    def active_agent(self, sender_id: str) -> str | None: ...
     def get_session(self, sender_id: str) -> SessionData: ...
     def append_turn(self, sender_id: str, user_text: str, bot_text: str) -> None: ...
     def delete_session(self, sender_id: str) -> None: ...
@@ -83,6 +87,8 @@ class LessonAttemptStore(Protocol):
         employee_id: str | None = None,
         day: int | None = None,
         is_test: bool = False,
+        agent_id: int | None = None,
+        agent_version: int | None = None,
     ) -> dict: ...
     def save_progress(
         self, attempt_id: str, current_step: str, answers: dict, retry_count: int = 0
@@ -139,16 +145,31 @@ class ReportQuery(Protocol):
     def lesson_attempts_for_export(self, limit: int) -> list[dict]: ...
 
 
-class LessonCatalog(Protocol):
-    """Where lesson definitions come from.
+class AgentCatalog(Protocol):
+    """Where agent definitions come from.
 
-    Today that is JSON files in the content folder; tomorrow it could be a
-    database or a spreadsheet. The use case does not need to know the
-    difference - all it asks for is the lesson a given keyword starts."""
+    Read in two halves, and the split is the whole design. `registry()` runs on
+    every incoming message and returns only what routing needs - a handful of
+    rows, no config. A config is fetched only once an agent has actually been
+    chosen, and may be cached forever because it is keyed by
+    (agent_id, version) and published versions are never rewritten. So a newly
+    published version is a new key rather than an invalidation, and there is no
+    cache to go stale across the API and N worker containers.
 
-    def get(self, lesson_id: str) -> Lesson | None: ...
-    def find_by_trigger(self, text: str) -> Lesson | None: ...
-    def reload(self) -> None: ...
+    There is deliberately no reload(): with immutable versions it would have
+    nothing to do."""
+
+    def registry(self) -> Registry: ...
+    #: One enabled agent by its slug, for resolving what a session points at.
+    def by_slug(self, slug: str) -> AgentRef | None: ...
+    #: The agent that greets a message matching no trigger. None = show a menu.
+    def default_agent(self) -> AgentRef | None: ...
+    #: The flow a script agent runs, at its current published version.
+    def lesson_for(self, ref: AgentRef) -> Lesson | None: ...
+    #: The flow an attempt already under way is pinned to. A participant
+    #: finishes on the version they started, whatever has been published since.
+    def lesson_at(self, agent_id: int, version: int) -> Lesson | None: ...
+    def rag_config_for(self, ref: AgentRef) -> RagConfig | None: ...
 
 
 __all__ = [
@@ -156,7 +177,7 @@ __all__ = [
     "EmployeeDirectory",
     "HrSessionLog",
     "LessonAttemptStore",
-    "LessonCatalog",
+    "AgentCatalog",
     "ReportQuery",
     "SessionStore",
     "VectorStore",

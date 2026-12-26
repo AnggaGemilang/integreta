@@ -11,12 +11,50 @@ between a port with teeth and a port for decoration.
 
 import pytest
 
+from app.core.domain.agent import AgentRef, RagConfig
 from app.core.domain.chat import ChatAskResponse, LlmUsage, RagAnswer, SessionData
+from app.core.domain.keyword_router import Registry
 from app.core.domain.lesson import MediaMessage, TextMessage
 from app.core.domain.messages import NOT_REGISTERED_MESSAGE, WELCOME_MESSAGE
 from app.core.domain.whatsapp_format import CLOSING_SENTENCE
 from app.core.usecase import lesson as lesson_service
 from app.core.usecase.chat import ChatUseCase
+
+
+#: Berdiri menggantikan tiga mode yang dulu di-hardcode.
+HR = AgentRef(agent_id=1, slug="TANYA_HR", name="Tanya HR", kind="rag",
+              trigger="TANYA HR", version=1)
+LESSON_1 = AgentRef(agent_id=2, slug="LESSON_01", name="Pelajaran 1",
+                    kind="script", trigger="MULAI", version=1, day=1)
+LESSON_2 = AgentRef(agent_id=3, slug="LESSON_02", name="Pelajaran 2",
+                    kind="script", trigger="ADAPTIF", version=1, day=2)
+
+
+class FakeAgentCatalog:
+    def __init__(self, state):
+        self.s = state
+
+    def registry(self):
+        return Registry.of([HR, LESSON_1, LESSON_2])
+
+    def by_slug(self, slug):
+        return {"TANYA_HR": HR, "LESSON_01": LESSON_1, "LESSON_02": LESSON_2}.get(slug)
+
+    def default_agent(self):
+        return self.s["agent_default"]
+
+    def lesson_for(self, ref):
+        return self.s["lesson"]
+
+    def lesson_at(self, agent_id, version):
+        return self.s["lesson"]
+
+    def rag_config_for(self, ref):
+        return RagConfig(
+            greeting=WELCOME_MESSAGE,
+            end_message="Terima kasih.",
+            persona="Kamu Tanya HR.",
+        )
 
 
 class FakeSessionStore:
@@ -26,8 +64,13 @@ class FakeSessionStore:
     def session_exists(self, sender_id):
         return self.s["session_ada"]
 
-    def start_session(self, sender_id):
+    def active_agent(self, sender_id):
+        # Sesi Redis-lah yang menentukan agent aktif, bukan baris Postgres.
+        return "TANYA_HR" if self.s["session_ada"] else None
+
+    def start_session(self, sender_id, agent_slug=None):
         self.s["sesi_dimulai"].append(sender_id)
+        self.s["session_ada"] = True
 
     def get_session(self, sender_id):
         return SessionData(sender_id=sender_id, history=[])
@@ -116,8 +159,8 @@ class FakeLessonUseCase:
     def open_attempt(self, whatsapp):
         return self.s["attempt"]
 
-    def start(self, whatsapp, pemicu):
-        self.s["lesson_dimulai"].append((whatsapp, pemicu))
+    def start(self, whatsapp, lesson, agent_id=None, agent_version=None):
+        self.s["lesson_dimulai"].append((whatsapp, agent_id, agent_version))
         self.s["attempt"] = {
             "attempt_id": "LESSON_01-x", "lesson_id": "LESSON_01",
             "current_step": "QUIZ_01", "answers": {}, "retry_count": 0,
@@ -190,6 +233,9 @@ def harness():
         "transcribe_calls": [],
         "transcript_result": "berapa plafon MCU",
         "transcript_error": None,
+        # Agent yang menyambut pesan tak dikenali. None = tampilkan menu.
+        "agent_default": HR,
+        "lesson": None,
     }
     state["pelajaran"] = FakeLessonUseCase(state)
     state["chat"] = ChatUseCase(
@@ -198,6 +244,7 @@ def harness():
         hr_log=FakeHrSessionLog(state),
         conversations=FakeConversationLog(state),
         lesson=state["pelajaran"],
+        agents=FakeAgentCatalog(state),
         rag=FakeRag(state),
         voice=FakeVoice(state),
     )
@@ -339,7 +386,10 @@ class TestLesson:
         harness["session_ada"] = False
         result = harness["chat"].handle_incoming_message("628111", "MULAI")
         assert result.status == "lesson_started"
-        assert harness["lesson_dimulai"] == [("628111", "MULAI")]
+        # Agent dan versinya dioper ke bawah, bukan kata pemicunya: router
+        # sudah mencocokkan trigger, dan mencarinya lagi di bawah berarti dua
+        # pencarian yang bisa berselisih.
+        assert harness["lesson_dimulai"] == [("628111", LESSON_1.agent_id, 1)]
         assert harness["pertanyaan"] == []
 
     def test_mulai_from_an_unregistered_number_is_refused(self, harness):
@@ -418,11 +468,11 @@ class TestLesson:
         harness["session_ada"] = False
         result = harness["chat"].handle_incoming_message("628111", "ADAPTIF")
         assert result.status == "lesson_started"
-        assert harness["lesson_dimulai"] == [("628111", "ADAPTIF")]
+        assert harness["lesson_dimulai"] == [("628111", LESSON_2.agent_id, 1)]
 
     def test_an_unknown_trigger_is_answered_plainly(self, harness):
         # Going silent on a user is a defect that has happened before.
-        harness["pelajaran"].start = lambda w, p: ChatAskResponse(
+        harness["pelajaran"].start = lambda w, lesson, **kw: ChatAskResponse(
             reply=lesson_service.LESSON_NOT_AVAILABLE_MESSAGE, status="answered"
         )
         harness["session_ada"] = False
@@ -461,7 +511,10 @@ class TestSessionRecords:
         # Distinguished from 'user' so the report can tell a finished session
         # from one abandoned because the participant moved to a lesson.
         harness["chat"].handle_incoming_message("628111", "MULAI")
-        assert harness["sesi_dicatat_tutup"] == [("628111", "lesson")]
+        # 'agent', bukan 'lesson': satu sebab untuk semua perpindahan alur,
+        # karena sekarang alurnya tidak cuma pelajaran. Baris lama tetap
+        # memakai 'lesson' dan CHECK-nya masih menerimanya.
+        assert harness["sesi_dicatat_tutup"] == [("628111", "agent")]
 
     def test_an_ordinary_question_does_not_close_the_session(self, harness):
         harness["chat"].handle_incoming_message("628111", "Berapa plafon MCU?")

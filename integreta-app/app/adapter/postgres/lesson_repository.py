@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 _COLUMNS = [
     "attempt_id", "whatsapp", "employee_id", "lesson_id", "day",
     "current_step", "answers", "retry_count", "started_at", "completed_at",
-    "last_updated", "status", "is_test",
+    "last_updated", "status", "is_test", "agent_id", "agent_version",
 ]
 _SELECT = ", ".join(_COLUMNS)
 
@@ -74,6 +74,8 @@ class LessonRepository:
         employee_id: str | None = None,
         day: int | None = None,
         is_test: bool = False,
+        agent_id: int | None = None,
+        agent_version: int | None = None,
     ) -> dict:
         """Start a new attempt, abandoning whatever this number had open.
 
@@ -97,12 +99,12 @@ class LessonRepository:
                 f"""
                 INSERT INTO lesson_attempts
                     (tenant_id, attempt_id, whatsapp, employee_id, lesson_id, day,
-                     current_step, is_test)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                     current_step, is_test, agent_id, agent_version)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING {_SELECT}
                 """,
                 (self._tenant_id, new_attempt_id(lesson_id), whatsapp, employee_id,
-                 lesson_id, day, first_step, is_test),
+                 lesson_id, day, first_step, is_test, agent_id, agent_version),
             ).fetchone()
         logger.info("Lesson attempt started | id=%s | lesson=%s", row[0], lesson_id)
         return _baris(row)

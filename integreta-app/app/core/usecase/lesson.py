@@ -18,7 +18,7 @@ from app.core.domain.chat import ChatAskResponse
 from app.core.domain.lesson import GeneratedMessage, Lesson, Message, OutgoingMessage, TextMessage
 from app.core.domain.outgoing_text import DEFAULT_RULES, FormatRules, finalize
 from app.core.domain.test_mode import is_test_number
-from app.core.port import EmployeeDirectory, LessonAttemptStore, LessonCatalog
+from app.core.port import AgentCatalog, EmployeeDirectory, LessonAttemptStore
 from app.core.usecase.lesson_grading import LessonGrader
 
 logger = logging.getLogger(__name__)
@@ -54,7 +54,7 @@ class LessonUseCase:
         *,
         attempts: LessonAttemptStore,
         employees: EmployeeDirectory,
-        catalog: LessonCatalog,
+        catalog: AgentCatalog,
         grader: LessonGrader,
         rules: FormatRules = DEFAULT_RULES,
         test_numbers: Collection[str] = (),
@@ -72,14 +72,28 @@ class LessonUseCase:
         """The lesson this number is in the middle of, if any."""
         return self._attempts.get_open_attempt(whatsapp)
 
-    def start(self, whatsapp: str, trigger: str) -> ChatAskResponse:
-        """Start the lesson this keyword triggers.
+    def start(
+        self,
+        whatsapp: str,
+        lesson: Lesson | None,
+        agent_id: int | None = None,
+        agent_version: int | None = None,
+    ) -> ChatAskResponse:
+        """Start this flow for this participant.
+
+        Takes the Lesson rather than the trigger that selected it: the router
+        has already matched the trigger to an agent, and resolving it a second
+        time here would be two lookups that can disagree.
+
+        agent_id/agent_version are pinned onto the attempt, so the participant
+        finishes on the version they started even if an admin publishes a new
+        one mid-way. They are optional only for tests that drive the engine
+        directly.
 
         Starts over if the participant has begun it before - the store marks
         the earlier attempt 'abandoned', so the history stays in the report."""
-        lesson = self._catalog.find_by_trigger(trigger)
         if lesson is None:
-            logger.warning("No lesson has the trigger %r", trigger)
+            logger.warning("Agent has no published flow | agent_id=%s", agent_id)
             return self._text_response(LESSON_NOT_AVAILABLE_MESSAGE)
 
         try:
@@ -102,6 +116,8 @@ class LessonUseCase:
             employee_id=self._employees.employee_id_for(whatsapp),
             day=lesson.day,
             is_test=is_test_number(whatsapp, self._test_numbers),
+            agent_id=agent_id,
+            agent_version=agent_version,
         )
         logger.info(
             "Lesson started | number=%s | lesson=%s | attempt=%s",
@@ -110,12 +126,18 @@ class LessonUseCase:
         return self._response(result.messages, "lesson_started")
 
     def answer(self, whatsapp: str, attempt: dict, reply: str) -> ChatAskResponse:
-        """Process one participant reply in a lesson already under way."""
-        lesson = self._catalog.get(attempt["lesson_id"])
+        """Process one participant reply in a lesson already under way.
+
+        The flow is read at the version pinned on the attempt, not at whatever
+        is published now. That is what lets an admin edit a live flow without
+        detonating everyone standing inside it: the step this participant is
+        waiting on is guaranteed to still exist, because the version holding it
+        can never be rewritten."""
+        lesson = self._catalog.lesson_at(attempt["agent_id"], attempt["agent_version"])
         if lesson is None:
             logger.error(
-                "Attempt %s points at lesson '%s', which is not in the content",
-                attempt["attempt_id"], attempt["lesson_id"],
+                "Attempt %s points at agent %s version %s, which cannot be loaded",
+                attempt["attempt_id"], attempt.get("agent_id"), attempt.get("agent_version"),
             )
             return self._text_response(LESSON_CHANGED_MESSAGE)
 
