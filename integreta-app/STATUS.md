@@ -1,17 +1,40 @@
-# Status Integreta - 25 Desember 2026
+# Status Integreta - 26 Desember 2026
 
 Catatan lanjutan untuk sesi berikutnya. Yang tidak ada di kode ditulis di sini.
 
-## Selesai dan terverifikasi
+## Yang berubah 26 Desember (multi-tenant, agent, broadcast)
+
+**612 test lolos.** Jalankan: `docker compose exec api python -m pytest -q`
+(di dalam container, bukan di mesin sendiri - di situlah dependensinya lengkap).
+
+| Bagian | Keterangan |
+|---|---|
+| Multi-tenant | 13 migrasi. Setiap baris milik satu tenant; repository adalah class yang terikat tenant, dirakit `container(tenant_id)` |
+| Webhook | URL-nya sekarang `/webhook/{tenant_slug}` - sudah didaftarkan ulang ke Green API sebagai `/webhook/default` |
+| Agent | Tanya HR, MULAI, ADAPTIF jadi baris tabel. Bisa dibuat/diubah lewat `/agents` di dashboard tanpa menyentuh Python |
+| Versi agent | `agent_versions` tidak pernah diubah; peserta dipaku ke versi tempat dia memulai, jadi admin boleh menyimpan sementara orang ada di dalam alur |
+| Broadcast | `/broadcast` di dashboard. Blast menggantikan pesan pemicu: penerima dapat intro agent lalu bisa langsung membalas ke dalam alur |
+| Bug ADAPTIF | Hilang secara struktural - pemicu agent mana pun berlaku dari dalam alur mana pun |
+
+**Kredensial per tenant ada di tabel `tenants`, bukan lagi `.env`.** Nilai `.env`
+sudah dipindahkan ke baris tenant `default` lewat
+`scripts/tenant_admin.py --import-from-env`. Yang TETAP di `.env`: koneksi
+Postgres/Redis, `EMBEDDING_DIM`, `VOYAGE_MODEL`, kredensial STT, timeout.
+
+**Belum dikerjakan:** visual flow builder (drag & drop) - alur masih diedit
+sebagai JSON di `/agents/[slug]`. Halaman dashboard yang baru belum pernah
+diklik di browser sungguhan; endpoint-nya sudah diuji satu per satu lewat proxy.
+
+## Selesai dan terverifikasi (sebelum 26 Des)
 
 | Bagian | Keterangan |
 |---|---|
 | Perilaku chat | `SUDAH` menutup sesi, kalimat penutup, normalisasi semua pesan keluar |
-| Migrasi DB | `scripts/migrate.py` + `schema_migrations` + penjaga checksum. 7 migrasi terpasang |
+| Migrasi DB | `scripts/migrate.py` + `schema_migrations` + penjaga checksum |
 | Green API | provider abstraction, parser, pengirim, poller dev |
 | Webhook | aktif lewat cloudflared, verifikasi token per-provider |
 | Voice note | Cloudflare Workers AI + alur konfirmasi `KIRIM` + pengamanan SSRF |
-| Prompt Tanya HR | `app/services/hr_prompt.py`, protokol akurasi dari Botpress |
+| Prompt Tanya HR | `app/core/domain/hr_prompt.py`, protokol akurasi dari Botpress |
 | Ingest dokumen | 12 dokumen, 50 chunk (11 asli PT LEN + 1 contoh fiktif) |
 | Konten lesson | ekstraksi dari `.bpz`, skema, validator, mesin lesson |
 | Mesin lesson tersambung | `chat_service` sudah memilih mode sendiri; jalan utuh terverifikasi |
@@ -19,7 +42,8 @@ Catatan lanjutan untuk sesi berikutnya. Yang tidak ada di kode ditulis di sini.
 | Catatan sesi HR | tabel `hr_sessions` + tautan ke `conversation_logs`; siklus hidupnya terverifikasi |
 | Ekspor laporan | berkas Excel 3 lembar dari Postgres, menimpa per tab, aman diulang |
 
-**545 test lolos.** Jalankan: `.venv-linux/bin/python -m pytest -q`
+_(Catatan lama: dulu 545 test dijalankan lewat `.venv-linux`, yang tidak pernah ada
+di mesin mana pun. Sekarang lihat perintah di bagian atas.)_
 
 ## Arsitektur hexagonal (26 Des)
 
