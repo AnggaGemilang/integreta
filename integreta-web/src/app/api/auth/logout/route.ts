@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { endpoints } from "@/lib/oidc";
+import { requestOrigin } from "@/lib/request-origin";
 import { SESSION_COOKIE, destroySession, readSession } from "@/lib/session";
 
 export async function POST() {
@@ -36,7 +37,7 @@ export async function POST() {
 /** Dipakai kalau ada yang membuka /api/auth/logout langsung di browser. */
 export async function GET(req: NextRequest) {
   await POST();
-  const res = NextResponse.redirect(new URL("/login", req.nextUrl.origin));
+  const res = NextResponse.redirect(new URL("/login", requestOrigin(req)));
   res.cookies.delete(SESSION_COOKIE);
   return res;
 }

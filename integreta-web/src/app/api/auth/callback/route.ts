@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeCode, readClaims } from "@/lib/oidc";
+import { requestOrigin } from "@/lib/request-origin";
 import { SESSION_COOKIE, cookieOptions, createSession } from "@/lib/session";
 
 function kembaliKeLogin(req: NextRequest, alasan: string) {
   console.error("[auth] callback gagal:", alasan);
-  const url = new URL("/login", req.nextUrl.origin);
+  const url = new URL("/login", requestOrigin(req));
   url.searchParams.set("error", "1");
   return NextResponse.redirect(url);
 }
@@ -30,9 +31,15 @@ export async function GET(req: NextRequest) {
     return kembaliKeLogin(req, "state tidak cocok");
   }
 
+  // HARUS sama persis dengan redirect_uri yang dikirim saat berangkat ke
+  // Keycloak (lihat login/route.ts) - itu syarat OAuth, dan sejak keduanya
+  // sama-sama memakai requestOrigin() sekarang, keduanya otomatis cocok
+  // selama diakses dari host yang sama.
+  const origin = requestOrigin(req);
+
   let token;
   try {
-    token = await exchangeCode(code, verifier, req.nextUrl.origin);
+    token = await exchangeCode(code, verifier, origin);
   } catch (e) {
     return kembaliKeLogin(req, e instanceof Error ? e.message : "penukaran code gagal");
   }
@@ -45,7 +52,7 @@ export async function GET(req: NextRequest) {
     // di setiap permintaan, jadi lebih baik dihentikan di sini dengan kalimat
     // yang menjelaskan apa yang harus diperbaiki, daripada dashboard yang
     // terbuka tapi seluruh isinya error.
-    const url = new URL("/login", req.nextUrl.origin);
+    const url = new URL("/login", origin);
     url.searchParams.set("error", "tanpa-tenant");
     return NextResponse.redirect(url);
   }
@@ -64,7 +71,7 @@ export async function GET(req: NextRequest) {
   });
 
   const res = NextResponse.redirect(
-    new URL(superuser ? "/tenants" : next, req.nextUrl.origin),
+    new URL(superuser ? "/tenants" : next, origin),
   );
   res.cookies.set(SESSION_COOKIE, id, cookieOptions());
   for (const c of ["kc_verifier", "kc_state", "kc_next"]) res.cookies.delete(c);

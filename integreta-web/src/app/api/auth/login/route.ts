@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AUTH_READY, endpoints, pkce, redirectUri } from "@/lib/oidc";
+import { requestOrigin } from "@/lib/request-origin";
 import { cookieOptions } from "@/lib/session";
 
 /** Mulai login: lempar ke Keycloak dengan PKCE. */
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const origin = req.nextUrl.origin;
+  const origin = requestOrigin(req);
   const { verifier, challenge, state } = pkce();
 
   // Ke mana setelah login. Hanya path relatif yang diterima: nilai ini datang
