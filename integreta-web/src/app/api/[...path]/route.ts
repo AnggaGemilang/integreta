@@ -41,12 +41,25 @@ async function proxy(req: NextRequest, path: string[]) {
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
+// Satu export per metode HTTP, dan daftarnya harus menutupi setiap metode yang
+// dipakai backend. Metode yang tidak diekspor TIDAK jatuh ke proxy - Next
+// menjawabnya 405 sendiri, tanpa menyentuh berkas ini. Itulah yang terjadi
+// pada PUT: endpoint backend-nya benar, curl langsung ke backend berhasil,
+// tapi tombol "Simpan sumber" di browser diam-diam gagal karena hanya
+// GET/POST/PATCH/DELETE yang ada di sini. Gejalanya menyesatkan, jadi: tambah
+// endpoint dengan metode baru di backend, tambahkan juga exportnya di sini.
+
 export async function GET(req: NextRequest, { params }: RouteContext) {
   const { path } = await params;
   return proxy(req, path);
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
+  const { path } = await params;
+  return proxy(req, path);
+}
+
+export async function PUT(req: NextRequest, { params }: RouteContext) {
   const { path } = await params;
   return proxy(req, path);
 }

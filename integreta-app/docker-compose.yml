@@ -8,7 +8,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-integreta}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-integreta}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # 127.0.0.1 di depan BUKAN hiasan. Tanpa itu Docker membuka port ini ke
+      # semua antarmuka - termasuk tailscale0 - dan ini sudah pernah terjadi:
+      # koneksi dari IP tailnet berhasil login dengan sandi bawaan 'integreta'
+      # dan menjalankan query. Port database tidak punya urusan dengan jaringan
+      # luar; satu-satunya yang perlu menghubunginya adalah container lain
+      # (lewat jaringan internal compose, yang tidak butuh publikasi sama
+      # sekali) dan script di host ini.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - integreta_pg_data:/var/lib/postgresql/data
       - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -27,7 +34,10 @@ services:
       # mesin ini - kalau dibiarkan 6379, container ini gagal bind (atau lebih
       # buruk: terlihat jalan padahal aplikasi menyambung ke Redis tetangga,
       # dan satu FLUSHALL dari sana menghapus seluruh sesi pengguna kita).
-      - "${REDIS_PORT:-6380}:6379"
+      # Loopback saja - alasannya sama dengan postgres di atas, dan di sini
+      # lebih telanjang lagi: Redis ini tidak punya password. Sebelum baris ini
+      # dipasang, redis-cli dari IP tailnet menjawab PONG.
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     volumes:
       - integreta_redis_data:/data
     healthcheck:
@@ -48,7 +58,15 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
     ports:
-      - "${APP_PORT:-8000}:8000"
+      # Loopback saja. Yang perlu menghubungi API ini ada dua, keduanya di host
+      # yang sama: proxy Next (src/app/api/[...path]/route.ts) dan cloudflared,
+      # yang memang dijalankan dengan --url http://localhost:8001. Jadi menutup
+      # ini tidak memutus webhook WhatsApp.
+      #
+      # Yang TIDAK ditutup oleh baris ini: tunnel cloudflared itu sendiri masih
+      # meneruskan SEMUA path ke internet, bukan cuma /webhook. Selama itu
+      # belum dibatasi, autentikasilah satu-satunya yang menjaga - lihat Fase 1.
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy

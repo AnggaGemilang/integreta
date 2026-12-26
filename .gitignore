@@ -1,0 +1,4 @@
+# Worktree sementara yang dibuat Claude Code untuk tugas latar belakang.
+# Isinya salinan repo ini sendiri - kalau ikut ter-commit, repo-nya memuat
+# dirinya sendiri.
+.claude/worktrees/

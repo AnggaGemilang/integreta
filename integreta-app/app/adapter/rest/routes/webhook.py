@@ -12,6 +12,7 @@ the verification passes.
 """
 
 import logging
+import secrets
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from rq import Queue, Worker
@@ -47,7 +48,21 @@ def verify_webhook(
     """Meta only: called once when the webhook is registered in the Developer
     dashboard. Green API does not use this mechanism."""
     tenant = _tenant_or_404(tenant_slug)
-    if hub_mode == "subscribe" and hub_verify_token == tenant.whatsapp_verify_token:
+    # `tenant.whatsapp_verify_token` diperiksa kebenarannya DULU, sebelum
+    # dibandingkan. Tanpa baris itu, tenant yang kolomnya masih NULL akan
+    # membandingkan None == None - dan permintaan yang sama sekali tidak
+    # menyertakan hub.verify_token justru LOLOS. Tenant yang baru dibuat lewat
+    # API adalah tepat tenant yang kolomnya belum terisi, jadi bawaannya akan
+    # menjadi "terbuka" persis pada baris yang ditulis untuk menutupnya.
+    #
+    # compare_digest, bukan ==, supaya lama perbandingan tidak bergantung pada
+    # berapa karakter pertama yang sudah cocok.
+    if (
+        hub_mode == "subscribe"
+        and tenant.whatsapp_verify_token
+        and hub_verify_token is not None
+        and secrets.compare_digest(hub_verify_token, tenant.whatsapp_verify_token)
+    ):
         logger.info("Webhook verification berhasil | tenant=%s", tenant.slug)
         return Response(content=hub_challenge, media_type="text/plain")
     logger.error(

@@ -178,3 +178,72 @@ class TestWorkerWarning:
         ]
         assert client.post(URL, json=PAYLOAD).status_code == 200
         assert len(fake_provider["enqueued"]) == 1
+
+
+class TestVerifikasiSubscribe:
+    """GET /webhook/{slug} - mekanisme hub.challenge milik Meta.
+
+    Yang paling penting di sini adalah kasus token NULL. Perbandingannya dulu
+    ditulis `hub_verify_token == tenant.whatsapp_verify_token`, dan untuk tenant
+    yang kolomnya belum terisi itu berarti None == None: permintaan yang tidak
+    menyertakan token sama sekali justru LOLOS. Tenant baru adalah tepat tenant
+    yang kolomnya masih kosong, jadi bawaannya terbuka - kebalikan dari maksud
+    baris itu.
+    """
+
+    def test_token_cocok_mengembalikan_challenge(self, client, fake_provider):
+        r = client.get(
+            URL,
+            params={
+                "hub.mode": "subscribe",
+                "hub.verify_token": "token-uji",
+                "hub.challenge": "12345",
+            },
+        )
+        assert r.status_code == 200
+        assert r.text == "12345"
+
+    def test_token_salah_ditolak(self, client, fake_provider):
+        r = client.get(
+            URL,
+            params={
+                "hub.mode": "subscribe",
+                "hub.verify_token": "bukan-token-itu",
+                "hub.challenge": "12345",
+            },
+        )
+        assert r.status_code == 403
+
+    def test_tenant_tanpa_token_menolak_permintaan_tanpa_token(self, client, fake_provider):
+        """Inilah lubangnya. Tenant belum punya token, dan penyerang tidak
+        mengirim token - dua None yang dulu dianggap cocok."""
+        fake_provider["tenant"].whatsapp_verify_token = None
+        r = client.get(URL, params={"hub.mode": "subscribe", "hub.challenge": "12345"})
+        assert r.status_code == 403
+        assert "12345" not in r.text
+
+    def test_tenant_tanpa_token_menolak_token_kosong(self, client, fake_provider):
+        fake_provider["tenant"].whatsapp_verify_token = None
+        r = client.get(
+            URL,
+            params={"hub.mode": "subscribe", "hub.verify_token": "", "hub.challenge": "12345"},
+        )
+        assert r.status_code == 403
+
+    def test_mode_selain_subscribe_ditolak(self, client, fake_provider):
+        r = client.get(
+            URL,
+            params={"hub.verify_token": "token-uji", "hub.challenge": "12345"},
+        )
+        assert r.status_code == 403
+
+    def test_slug_tak_dikenal_tetap_404_sebelum_apa_pun_dibandingkan(self, client, fake_provider):
+        r = client.get(
+            "/webhook/tidak-ada",
+            params={
+                "hub.mode": "subscribe",
+                "hub.verify_token": "token-uji",
+                "hub.challenge": "12345",
+            },
+        )
+        assert r.status_code == 404
