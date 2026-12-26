@@ -175,3 +175,156 @@ class AgentRepository:
                     (self._tenant_id, agent_id),
                 ).fetchone()
             )
+
+    # ------------------------------------------------------------------ admin
+
+    _ADMIN_COLUMNS = [
+        "id", "slug", "name", "kind", "trigger_text", "trigger_norm", "day",
+        "enabled", "current_version", "blast_template_name",
+        "blast_template_language", "created_at", "updated_at",
+    ]
+
+    def _admin_row(self, row) -> dict | None:
+        if row is None:
+            return None
+        data = dict(zip(self._ADMIN_COLUMNS, row))
+        data["agent_id"] = data.pop("id")
+        return data
+
+    def list_agents(self) -> list[dict]:
+        """Every agent of this tenant, with how many people are inside each.
+
+        The in-progress count is joined here rather than fetched per row: it is
+        what the publish screen needs in order to say "12 people are in the
+        middle of this flow" before the button is pressed."""
+        cols = ", ".join("a." + c for c in self._ADMIN_COLUMNS)
+        pool = get_pool()
+        with pool.connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {cols}, count(t.attempt_id) AS in_progress
+                FROM agents a
+                LEFT JOIN lesson_attempts t
+                       ON t.agent_id = a.id AND t.tenant_id = a.tenant_id
+                      AND t.status = 'in_progress'
+                WHERE a.tenant_id = %s
+                GROUP BY a.id
+                ORDER BY a.day NULLS LAST, a.slug
+                """,
+                (self._tenant_id,),
+            ).fetchall()
+        out = []
+        for row in rows:
+            record = self._admin_row(row[:-1])
+            record["in_progress"] = row[-1]
+            out.append(record)
+        return out
+
+    def get_agent(self, slug: str) -> dict | None:
+        cols = ", ".join(self._ADMIN_COLUMNS)
+        pool = get_pool()
+        with pool.connection() as conn:
+            record = self._admin_row(
+                conn.execute(
+                    f"SELECT {cols} FROM agents WHERE tenant_id = %s AND slug = %s",
+                    (self._tenant_id, slug),
+                ).fetchone()
+            )
+            if record is None:
+                return None
+            record["in_progress"] = self.in_progress_count(record["agent_id"])
+            return record
+
+    def in_progress_count(self, agent_id: int) -> int:
+        pool = get_pool()
+        with pool.connection() as conn:
+            return conn.execute(
+                "SELECT count(*) FROM lesson_attempts "
+                "WHERE tenant_id = %s AND agent_id = %s AND status = 'in_progress'",
+                (self._tenant_id, agent_id),
+            ).fetchone()[0]
+
+    def other_triggers(self, exclude_slug: str | None = None) -> list[str]:
+        """Triggers already claimed by this tenant's other enabled agents.
+
+        Feeds the content validator: a step may not wait on a word that routing
+        would intercept first, and which words those are is now data."""
+        pool = get_pool()
+        with pool.connection() as conn:
+            rows = conn.execute(
+                "SELECT trigger_norm FROM agents "
+                "WHERE tenant_id = %s AND enabled AND slug IS DISTINCT FROM %s",
+                (self._tenant_id, exclude_slug),
+            ).fetchall()
+        return [r[0] for r in rows]
+
+    def create_agent(self, payload: dict) -> dict:
+        pool = get_pool()
+        with pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO agents (tenant_id, slug, name, kind, trigger_text, day, "
+                "blast_template_name, blast_template_language) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (self._tenant_id, payload["slug"], payload["name"], payload["kind"],
+                 payload["trigger_text"], payload.get("day"),
+                 payload.get("blast_template_name"),
+                 payload.get("blast_template_language", "id")),
+            )
+        logger.info("Agent created | tenant=%s | slug=%s", self._tenant_id, payload["slug"])
+        return self.get_agent(payload["slug"])
+
+    _UPDATABLE = (
+        "name", "trigger_text", "day", "enabled",
+        "blast_template_name", "blast_template_language",
+    )
+
+    def update_agent(self, slug: str, changes: dict) -> dict | None:
+        clean = {k: v for k, v in changes.items() if k in self._UPDATABLE}
+        if not clean:
+            return self.get_agent(slug)
+        set_clause = ", ".join(f"{k} = %s" for k in clean)
+        pool = get_pool()
+        with pool.connection() as conn:
+            updated = conn.execute(
+                f"UPDATE agents SET {set_clause}, updated_at = now() "
+                f"WHERE tenant_id = %s AND slug = %s",
+                (*clean.values(), self._tenant_id, slug),
+            ).rowcount
+        if not updated:
+            return None
+        logger.info("Agent updated | slug=%s | fields=%s", slug, sorted(clean))
+        return self.get_agent(slug)
+
+    def publish(self, slug: str, config: dict, published_by: str | None = None) -> dict | None:
+        """Append a version and point the agent at it.
+
+        One transaction, and the version number is derived inside it: two
+        admins pressing publish at the same moment must not both write
+        version 4 and have one silently win."""
+        pool = get_pool()
+        with pool.connection() as conn, conn.transaction():
+            row = conn.execute(
+                "SELECT id, kind FROM agents WHERE tenant_id = %s AND slug = %s FOR UPDATE",
+                (self._tenant_id, slug),
+            ).fetchone()
+            if row is None:
+                return None
+            agent_id, kind = row
+
+            version = conn.execute(
+                "SELECT coalesce(max(version), 0) + 1 FROM agent_versions WHERE agent_id = %s",
+                (agent_id,),
+            ).fetchone()[0]
+
+            conn.execute(
+                "INSERT INTO agent_versions (agent_id, version, kind, config, published_by) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (agent_id, version, kind, json.dumps(config), published_by),
+            )
+            conn.execute(
+                "UPDATE agents SET current_version = %s, updated_at = now() "
+                "WHERE tenant_id = %s AND id = %s",
+                (version, self._tenant_id, agent_id),
+            )
+        logger.info("Agent published | slug=%s | version=%s", slug, version)
+        return {"agent_id": agent_id, "version": version}
