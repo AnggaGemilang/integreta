@@ -6,11 +6,35 @@ type Theme = "light" | "dark" | "system";
 
 const STORAGE_KEY = "integreta-theme";
 
-/** Dijalankan sebelum React, di <head>. Lihat komentar di layout.tsx. */
+/** Nama cookie, HARUS sama persis dengan yang dibaca
+ * keycloak/themes/integreta/login/resources/js/integreta.js - dua berkas
+ * berbeda yang harus sepakat soal satu nama ini, karena tidak ada impor yang
+ * menghubungkannya (satu dilayani Next, satu lagi aset statis Keycloak). */
+const THEME_COOKIE = "integreta_theme";
+
+/** Satu tahun. Preferensi tampilan bukan sesuatu yang perlu diminta ulang. */
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/** Ditulis TANPA atribut Domain dengan sengaja - itu yang membuatnya
+ * host-only: terikat ke hostname literal yang sedang dibuka (mis. IP
+ * tailnet atau localhost), tapi TIDAK terikat ke port. Cookie memang tidak
+ * pernah membawa info port di spesifikasinya, jadi cookie yang ditulis di
+ * sini (dashboard, port 3001) otomatis ikut terkirim saat browser membuka
+ * Keycloak di host yang sama lewat port 8080 - itulah jalan satu-satunya
+ * preferensi tema dashboard bisa "dilihat" halaman login. */
+function tulisCookieTema(theme: Theme) {
+  document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
+}
+
+/** Dijalankan sebelum React, di <head>. Lihat komentar di layout.tsx.
+ * Cookie dibaca LEBIH DULU, localStorage jadi cadangan - supaya pengguna
+ * yang sudah pernah memilih tema sebelum cookie ini ada tidak kehilangan
+ * pilihannya di percobaan muat pertama setelah pembaruan ini. */
 export const THEME_BOOTSTRAP = `
 (function () {
   try {
-    var stored = localStorage.getItem('${STORAGE_KEY}');
+    var m = document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);
+    var stored = m ? decodeURIComponent(m[1]) : localStorage.getItem('${STORAGE_KEY}');
     var dark = stored === 'dark' ||
       ((!stored || stored === 'system') &&
         window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -72,6 +96,11 @@ export function ThemeToggle() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only store on mount
     setTheme(stored);
     setReady(true);
+    // Migrasi diam-diam untuk pengguna yang sempat memilih tema sebelum
+    // cookie ini ada: localStorage sudah terisi, cookie belum. Tanpa baris
+    // ini, pilihan lamanya baru ikut ke halaman login setelah mereka
+    // membuka toggle sekali lagi.
+    tulisCookieTema(stored);
 
     // Kalau pilihannya "ikuti sistem", ikut berubah saat sistemnya berubah.
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -87,6 +116,7 @@ export function ThemeToggle() {
   function choose(next: Theme) {
     setTheme(next);
     localStorage.setItem(STORAGE_KEY, next);
+    tulisCookieTema(next);
     apply(next);
   }
 

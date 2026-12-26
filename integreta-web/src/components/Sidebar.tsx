@@ -46,6 +46,10 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       { href: "/conversations", label: "Log Percakapan", icon: <Icon d="M8 7h8M8 11h5M4 19V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8l-4 3Z" /> },
       { href: "/sessions", label: "Sesi Aktif", icon: <Icon d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /> },
+      // Status backend dulu nongkrong permanen di top bar; sekarang di sini,
+      // sebagai halaman tersendiri yang memang pemantauan - bukan sesuatu
+      // yang perlu terlihat sambil bekerja di halaman lain.
+      { href: "/settings", label: "Pengaturan", icon: <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8-3a7.97 7.97 0 0 0-.2-1.8l2-1.5-2-3.4-2.3.9a8 8 0 0 0-3-1.8L14 2h-4l-.5 2.4a8 8 0 0 0-3 1.8l-2.3-.9-2 3.4 2 1.5a8 8 0 0 0 0 3.6l-2 1.5 2 3.4 2.3-.9a8 8 0 0 0 3 1.8L10 22h4l.5-2.4a8 8 0 0 0 3-1.8l2.3.9 2-3.4-2-1.5c.13-.6.2-1.19.2-1.8Z" /> },
     ],
   },
 ];

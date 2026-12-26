@@ -15,6 +15,20 @@
  * dan mengubah display-nya membuat anak-anaknya kehilangan penempatan tanpa
  * ada yang terlihat salah di CSS-nya sendiri. PatternFly sudah menengahkan
  * dan menata kartunya dengan benar; yang kurang cuma warnanya.
+ *
+ * Gelap/terangnya dikendalikan oleh kelas `.dark` di <html>, ditulis oleh
+ * js/integreta.js - BUKAN oleh @media (prefers-color-scheme) dan BUKAN oleh
+ * kelas `pf-v5-theme-dark` milik Keycloak sendiri. Dua alasan:
+ *
+ * 1. Dashboard (src/app/globals.css) memakai pola yang sama persis - satu
+ *    kelas `.dark`, diputuskan sekali oleh skrip, bukan CSS media query.
+ *    Menyamakan pola berarti kedua halaman nyatanya diatur oleh ATURAN YANG
+ *    SAMA, bukan dua pendekatan yang kebetulan menghasilkan warna serupa.
+ * 2. Kelas `pf-v5-theme-dark` Keycloak HANYA mengikuti prefers-color-scheme
+ *    sistem - ia tidak tahu apa-apa soal pilihan eksplisit pengguna di
+ *    dashboard (terang/gelap/ikuti sistem, tersimpan di cookie
+ *    integreta_theme). Mengandalkannya berarti memilih "Gelap" di dashboard
+ *    tidak pernah terbawa ke halaman login.
  */
 
 :root {
@@ -31,27 +45,7 @@
   color-scheme: light;
 }
 
-/* .pf-v5-theme-dark ikut disebut karena tema v2 memasang kelas itu di <html>
-   dengan keputusannya sendiri. Mengandalkan prefers-color-scheme saja bisa
-   membuat Keycloak menggelapkan komponennya sementara palet kita tetap terang -
-   teks gelap di atas kartu gelap. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: oklch(0.17 0.012 265);
-    --surface: oklch(0.21 0.013 265);
-    --border: oklch(0.3 0.015 265);
-    --fg: oklch(0.96 0.003 265);
-    --fg-muted: oklch(0.73 0.012 265);
-    --fg-subtle: oklch(0.6 0.014 265);
-    --primary: oklch(0.65 0.17 272);
-    --primary-hover: oklch(0.71 0.16 272);
-    --primary-fg: oklch(0.15 0.02 272);
-    --danger: oklch(0.7 0.17 25);
-    color-scheme: dark;
-  }
-}
-
-html.pf-v5-theme-dark {
+.dark {
   --bg: oklch(0.17 0.012 265);
   --surface: oklch(0.21 0.013 265);
   --border: oklch(0.3 0.015 265);

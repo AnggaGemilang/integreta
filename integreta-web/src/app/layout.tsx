@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/Sidebar";
-import { BackendStatus } from "@/components/BackendStatus";
 import { THEME_BOOTSTRAP, ThemeToggle } from "@/components/ThemeToggle";
+import { TenantGuard } from "@/components/TenantGuard";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
 import { UserMenu } from "@/components/UserMenu";
 import { isSuperuser, readSession, tenantOf } from "@/lib/session";
@@ -56,9 +56,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex h-screen">
             <Sidebar superuser={isSuperuser(sesi)} />
             <div className="flex flex-1 flex-col overflow-hidden">
+              {/* Dulu memuat status backend juga - dipindah ke /settings.
+                  Yang tersisa di sini murni yang perlu bisa dijangkau dari
+                  halaman mana pun: pindah tenant (hanya superuser), tema,
+                  dan identitas/keluar. */}
               <header className="flex items-center justify-end gap-3 border-b border-border bg-surface px-6 py-3">
                 {isSuperuser(sesi) && <TenantSwitcher aktif={tenantOf(sesi)} />}
-                <BackendStatus />
                 <ThemeToggle />
                 <UserMenu
                   username={sesi.username}
@@ -67,7 +70,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 />
               </header>
               <main className="flex-1 overflow-y-auto">
-                <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 lg:p-8">{children}</div>
+                <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6 lg:p-8">
+                  <TenantGuard superuser={isSuperuser(sesi)} tenantDipilih={tenantOf(sesi) !== null}>
+                    {children}
+                  </TenantGuard>
+                </div>
               </main>
             </div>
           </div>
