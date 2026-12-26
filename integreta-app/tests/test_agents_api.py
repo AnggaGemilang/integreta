@@ -16,7 +16,10 @@ from app.adapter.rest.deps import tenant_container
 from tests.conftest import lewati_gerbang
 from app.main import app
 
-ADMIN = {"X-Admin-Key": "kunci-uji"}
+#: Dulu header X-Admin-Key. Mekanismenya sudah dicabut; dibiarkan sebagai
+#: dict kosong supaya pemanggilan di bawah tidak perlu diubah satu per satu -
+#: yang menguji gerbangnya tests/test_route_protection.py.
+ADMIN: dict[str, str] = {}
 
 EXISTING = {
     "agent_id": 2, "slug": "LESSON_01", "name": "Pelajaran 1", "kind": "script",

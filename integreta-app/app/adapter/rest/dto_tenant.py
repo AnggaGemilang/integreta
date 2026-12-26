@@ -20,9 +20,6 @@ layar orang yang baru saja mengganti nama perusahaan.
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
 #: Kolom yang hanya bisa ditulis, tidak pernah dibaca kembali lewat API.
-#: admin_api_key_hash sengaja TIDAK ada di sini: ia tidak lewat API sama sekali,
-#: dan mekanismenya memang sedang dipensiunkan. Setelannya lewat
-#: scripts/tenant_admin.py, dari mesin yang punya akses database.
 SECRET_FIELDS = (
     "green_api_token",
     "green_api_webhook_token",
@@ -154,9 +151,6 @@ class TenantOut(BaseModel):
 
     #: Kolom rahasia mana yang sudah terisi. Statusnya, tidak pernah nilainya.
     secrets_set: dict[str, bool]
-    #: Apakah tenant ini punya X-Admin-Key. Mekanismenya sedang dipensiunkan,
-    #: tapi selama masih ada, "sudah disetel atau belum" tetap perlu terlihat.
-    admin_key_set: bool
     #: Alamat yang harus didaftarkan di konsol gerbang WhatsApp.
     webhook_path: str
 
@@ -166,6 +160,5 @@ class TenantOut(BaseModel):
         return cls(
             **{k: v for k, v in aman.items() if k in cls.model_fields},
             secrets_set={f: bool(getattr(tenant, f)) for f in SECRET_FIELDS},
-            admin_key_set=bool(tenant.admin_api_key_hash),
             webhook_path=f"/webhook/{tenant.slug}",
         )

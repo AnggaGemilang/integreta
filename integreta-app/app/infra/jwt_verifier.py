@@ -159,18 +159,18 @@ def _to_principal(claims: dict) -> Principal:
 def get_verifier() -> JwtVerifier | None:
     """Verifier yang dirakit dari Settings, atau None kalau Keycloak belum disetel.
 
-    None BUKAN "silakan masuk". Ia berarti jalur Bearer belum dinyalakan, dan
-    pemanggil harus kembali ke X-Admin-Key - satu-satunya keadaan di mana itu
-    benar adalah selama Fase 1 masih berjalan. Begitu KEYCLOAK_ISSUER terisi,
-    jalur ini hidup dan tidak pernah diam-diam mati lagi: kalau Keycloak mati,
-    verify() melempar, bukan mengembalikan None."""
+    None BUKAN "silakan masuk" - sejak X-Admin-Key dicabut, tidak ada jalur
+    cadangan sama sekali, jadi None berarti SETIAP permintaan dijawab 401.
+    Itu memang yang benar: API yang tidak bisa memverifikasi siapa pun tidak
+    punya dasar untuk melayani siapa pun. Yang perlu dipastikan hanya satu -
+    sebabnya kelihatan di log, bukan ditebak dari gejala."""
     from app.infra.config import get_settings
 
     settings = get_settings()
     if not settings.keycloak_issuer:
-        logger.warning(
-            "KEYCLOAK_ISSUER kosong - autentikasi Bearer MATI, hanya X-Admin-Key "
-            "yang berlaku. Ini hanya benar selama masa peralihan."
+        logger.error(
+            "KEYCLOAK_ISSUER kosong - TIDAK ADA permintaan yang bisa diautentikasi, "
+            "seluruh API akan menjawab 401. Isi KEYCLOAK_ISSUER di .env."
         )
         return None
 

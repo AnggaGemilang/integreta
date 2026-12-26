@@ -17,7 +17,10 @@ from app.main import app
 # Nilainya tidak diperiksa di test yang memasang container palsu - di situ
 # dependency-nya di-override sebelum kunci sempat dilihat. Yang memeriksanya
 # sungguhan cuma TestAuth, dan itu justru dengan TIDAK mengirim kunci.
-ADMIN = {"X-Admin-Key": "kunci-uji"}
+#: Dulu header X-Admin-Key. Mekanismenya sudah dicabut; dibiarkan sebagai
+#: dict kosong supaya pemanggilan di bawah tidak perlu diubah satu per satu -
+#: yang menguji gerbangnya tests/test_route_protection.py.
+ADMIN: dict[str, str] = {}
 
 
 @pytest.fixture

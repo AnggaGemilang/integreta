@@ -94,7 +94,8 @@ def test_tanpa_kredensial_ditolak(client, rute):
 def test_kredensial_ngawur_juga_ditolak(client):
     """Bukan hanya ketiadaan header yang ditolak."""
     for headers in (
-        {"X-Admin-Key": "bukan-kunci"},
+        # Mekanisme lama yang sudah dicabut - sekarang header tak dikenal.
+        {"X-Admin-Key": "kunci-apa-pun"},
         {"Authorization": "Bearer bukan-token"},
         {"Authorization": "Basic YWRtaW46YWRtaW4="},
         {"Authorization": "Bearer"},

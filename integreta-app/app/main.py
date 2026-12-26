@@ -40,7 +40,7 @@ if _cors_origins:
         allow_methods=["*"],
         # Header non-standar harus disebut satu per satu - tidak ada yang masuk
         # CORS safe-list. Authorization pun termasuk.
-        allow_headers=["Authorization", "X-Admin-Key", "X-Tenant-Slug", "Content-Type"],
+        allow_headers=["Authorization", "X-Tenant-Slug", "Content-Type"],
     )
 
 app.include_router(health.router)

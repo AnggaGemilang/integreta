@@ -10,13 +10,15 @@ Sekarang terbalik: `require_authenticated` dipasang di tingkat aplikasi
 yang publik harus disebut namanya di PUBLIC_PATHS/PUBLIC_PREFIXES di bawah.
 tests/test_route_protection.py memastikan daftar itu tidak diam-diam bertambah.
 
-Dua jalur masuk diterima selama masa peralihan:
+Satu-satunya jalur masuk sekarang adalah `Authorization: Bearer <jwt>`, token
+Keycloak yang tanda tangannya diverifikasi di app/infra/jwt_verifier.py.
 
-  Bearer <jwt>    token Keycloak, diverifikasi tanda tangannya (app/infra/
-                  jwt_verifier.py). Ini yang akan tersisa.
-  X-Admin-Key     satu kunci bersama per tenant. Dipensiunkan di Fase 5,
-                  setelah jalur Bearer terbukti jalan - bukan sebelumnya, biar
-                  tidak ada hari-H.
+Sebelumnya ada jalur kedua, X-Admin-Key: satu kunci bersama per tenant, yang
+kuncinya ADALAH identitasnya - tanpa pengguna, tanpa peran, dan tanpa jejak
+siapa melakukan apa. Ia sudah dicabut. Yang tersisa sebagai jalan masuk darurat
+adalah scripts/tenant_admin.py, yang bicara langsung ke Postgres: kalau
+Keycloak mati, jalan masuknya BUKAN kredensial cadangan lewat HTTP (yang berarti
+pintu kedua yang selalu terbuka), melainkan akses ke mesin dan databasenya.
 """
 
 import logging
@@ -65,12 +67,7 @@ class AuthContext:
     hanya memastikan 'siapa', dan 'tenant mana' baru ditanyakan oleh rute yang
     memang butuh - lihat current_tenant()."""
 
-    #: None berarti permintaan ini masuk lewat X-Admin-Key, bukan lewat token.
-    #: Hilang dengan sendirinya di Fase 5.
-    principal: Principal | None = None
-    #: Tenant pemilik kunci, hanya untuk jalur X-Admin-Key. Kunci itu sendiri
-    #: yang menentukan tenantnya, jadi tidak ada yang perlu dipilih.
-    admin_tenant: TenantRecord | None = None
+    principal: Principal
     #: Nilai X-Tenant-Slug apa adanya, belum diperiksa. Yang memeriksanya
     #: current_tenant(), karena di sanalah artinya bergantung pada peran.
     header_slug: str | None = None
@@ -78,8 +75,6 @@ class AuthContext:
     @property
     def actor(self) -> str:
         """Siapa yang bertindak, untuk log. Bukan untuk keputusan apa pun."""
-        if self.principal is None:
-            return "admin-key"
         return self.principal.username or self.principal.subject
 
 
@@ -176,7 +171,6 @@ def _tenant_for(principal: Principal, header_slug: str | None) -> TenantRecord:
 def require_authenticated(
     request: Request,
     authorization: str | None = Header(default=None),
-    x_admin_key: str | None = Header(default=None),
     x_tenant_slug: str | None = Header(default=None),
 ) -> None:
     """Gerbang untuk SETIAP rute. Dipasang di app/main.py, bukan per endpoint.
@@ -186,30 +180,23 @@ def require_authenticated(
     if is_public(request.url.path):
         return
 
-    if authorization and authorization.lower().startswith("bearer "):
-        ctx = AuthContext(
-            principal=_from_bearer(authorization[7:].strip()),
-            header_slug=x_tenant_slug,
-        )
-    elif x_admin_key:
-        # Jalur lama. get_by_admin_key sudah menyaring is_active sendiri, dan
-        # kuncinya sendiri yang menentukan tenantnya - tidak ada yang dipilih.
-        tenant = tenant_repository.get_by_admin_key(x_admin_key)
-        if tenant is None:
-            logger.warning("X-Admin-Key tidak dikenal | path=%s", request.url.path)
-            raise _unauthorised()
-        ctx = AuthContext(admin_tenant=tenant)
-    else:
+    if not authorization or not authorization.lower().startswith("bearer "):
         raise _unauthorised()
 
+    ctx = AuthContext(
+        principal=_from_bearer(authorization[7:].strip()),
+        header_slug=x_tenant_slug,
+    )
     request.state.auth = ctx
+
     # Satu baris per permintaan. Sebelum ini, satu-satunya jejak tenant adalah
     # log saat cache container meleset - jadi setelah permintaan pertama tidak
-    # ada catatan sama sekali tentang siapa menyentuh apa.
+    # ada catatan sama sekali tentang siapa menyentuh apa. Sekarang barisnya
+    # menyebut ORANG, bukan sekadar tenant: itu yang tidak pernah bisa diberikan
+    # kunci bersama.
     logger.info(
         "%s %s | aktor=%s | superuser=%s",
-        request.method, request.url.path, ctx.actor,
-        ctx.principal.is_superuser if ctx.principal else False,
+        request.method, request.url.path, ctx.actor, ctx.principal.is_superuser,
     )
 
 
@@ -230,8 +217,6 @@ def current_tenant(ctx: AuthContext = Depends(auth_context)) -> TenantRecord:
     Hanya dipanggil oleh rute yang memang bekerja di dalam satu tenant. Rute
     yang bekerja DI ATAS tenant (/tenants) tidak memakainya sama sekali, jadi
     superuser tidak perlu memilih tenant lebih dulu untuk membukanya."""
-    if ctx.admin_tenant is not None:
-        return ctx.admin_tenant
     return _tenant_for(ctx.principal, ctx.header_slug)
 
 
@@ -245,12 +230,8 @@ def tenant_container(tenant: TenantRecord = Depends(current_tenant)) -> Containe
 
 
 def require_superuser(ctx: AuthContext = Depends(auth_context)) -> AuthContext:
-    """Untuk endpoint yang mengelola tenant lain, bukan isi satu tenant.
-
-    Jalur X-Admin-Key TIDAK pernah lolos di sini: kunci itu milik satu tenant
-    dan tidak membawa peran apa pun, jadi memperlakukannya sebagai superuser
-    akan menjadikan setiap klien administrator seluruh sistem."""
-    if ctx.principal is None or not ctx.principal.is_superuser:
+    """Untuk endpoint yang mengelola tenant lain, bukan isi satu tenant."""
+    if not ctx.principal.is_superuser:
         logger.warning("Akses superuser ditolak | aktor=%s", ctx.actor)
         raise HTTPException(status_code=403, detail="Khusus superuser")
     return ctx

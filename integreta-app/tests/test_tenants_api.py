@@ -37,7 +37,7 @@ TOKEN_ASLI = "rahasia-token-green-api-jangan-bocor"
 def tenant_palsu(slug="klien-a", **ubah):
     nilai = dict(
         id=2, slug=slug, display_name="Klien A", company_name="PT Klien A",
-        is_active=True, admin_api_key_hash="a" * 64,
+        is_active=True,
         whatsapp_provider="green_api", green_api_url="https://api.green-api.com",
         green_api_id_instance="123", green_api_token=TOKEN_ASLI,
         green_api_webhook_token=None, whatsapp_phone_number_id=None,
@@ -52,8 +52,7 @@ def tenant_palsu(slug="klien-a", **ubah):
     )
     nilai.update(ubah)
     t = SimpleNamespace(**nilai)
-    t.public = lambda: {k: v for k, v in nilai.items() if k not in {
-        "admin_api_key_hash", *RAHASIA}}
+    t.public = lambda: {k: v for k, v in nilai.items() if k not in RAHASIA}
     return t
 
 
@@ -119,14 +118,11 @@ class TestSiapaYangBoleh:
             r = sebagai(client, method, path, json={})
             assert r.status_code == 403, f"{method} {path} tembus"
 
-    def test_jalur_admin_key_ditolak(self, client, dunia, monkeypatch):
-        """X-Admin-Key milik SATU tenant dan tidak membawa peran. Kalau ia bisa
-        masuk ke sini, setiap klien jadi administrator seluruh sistem."""
-        monkeypatch.setattr(
-            deps.tenant_repository, "get_by_admin_key", lambda k: tenant_palsu()
-        )
+    def test_header_lama_tidak_lagi_membuka_apa_pun(self, client, dunia):
+        """X-Admin-Key sudah dicabut. Sekarang ia header tak dikenal, jadi
+        permintaan yang hanya membawanya tidak terautentikasi sama sekali."""
         r = client.get("/tenants", headers={"X-Admin-Key": "kunci-klien"})
-        assert r.status_code == 403
+        assert r.status_code == 401
 
     def test_tanpa_kredensial_adalah_401(self, client, dunia):
         assert client.get("/tenants").status_code == 401
@@ -150,10 +146,6 @@ class TestRahasiaTidakPernahKeluar:
         for kolom in RAHASIA:
             assert kolom not in r.json(), f"{kolom} ikut terkirim"
 
-    def test_hash_kunci_admin_juga_tidak(self, client, dunia):
-        r = sebagai(client, "GET", "/tenants/klien-a")
-        assert "a" * 64 not in r.text
-        assert r.json()["admin_key_set"] is True
 
     def test_secrets_set_menjawab_sudah_diisi_belum(self, client, dunia):
         body = sebagai(client, "GET", "/tenants/klien-a").json()

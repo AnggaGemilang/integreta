@@ -113,7 +113,7 @@ class TestPenggunaPerusahaan:
 
     def test_tenant_yang_dinonaktifkan_ditolak(self, client, dunia):
         """Satu-satunya yang menegakkan is_active sampai sekarang adalah
-        get_by_admin_key - fungsi yang justru sedang dipensiunkan."""
+get_by_admin_key, fungsi yang sudah dicabut sama sekali."""
         dunia["principal"] = Principal(
             subject="x", roles=frozenset({"company"}), tenant="mantan"
         )
@@ -185,12 +185,9 @@ class TestGerbangSuperuser:
         ctx = deps.AuthContext(principal=SUPERUSER)
         assert deps.require_superuser(ctx) is ctx
 
-    def test_jalur_admin_key_tidak_pernah_jadi_superuser(self, dunia):
-        """X-Admin-Key milik SATU tenant dan tidak membawa peran apa pun.
-        Memperlakukannya sebagai superuser akan menjadikan setiap klien
-        administrator seluruh sistem."""
+    def test_tanpa_peran_ditolak(self, dunia):
         with pytest.raises(Exception) as e:
-            deps.require_superuser(deps.AuthContext(admin_tenant=TENANTS["klien-a"]))
+            deps.require_superuser(deps.AuthContext(principal=TANPA_PERAN))
         assert e.value.status_code == 403
 
 

@@ -96,16 +96,14 @@ class Settings(BaseSettings):
     # the reports - without it, our own trials count as participants.
     test_whatsapp_numbers: str = ""
 
-    admin_api_key: str = "change-me-admin-key"
-
     # --- Keycloak --------------------------------------------------------
     # Satu nilai untuk semua tenant: tenant dibedakan oleh klaim DI DALAM token,
     # bukan oleh realm yang berbeda. Jadi ini memang milik deployment, bukan
     # milik klien, dan tempatnya di sini - bukan di tabel tenants.
     #
-    # Kosongnya keycloak_issuer berarti autentikasi Bearer belum dinyalakan;
-    # API jatuh ke X-Admin-Key saja. Itu keadaan selama Fase 1 berjalan, bukan
-    # keadaan akhir.
+    # Kosongnya keycloak_issuer berarti TIDAK ADA permintaan yang bisa
+    # diautentikasi - seluruh API menjawab 401. Tidak ada jalur cadangan, dan
+    # itu disengaja.
     keycloak_issuer: str = ""
     # Klaim `aud` yang wajib ada. JANGAN dikosongkan: Keycloak selalu
     # menyertakan "account" di aud, jadi "asal ada aud" tidak memisahkan
@@ -130,8 +128,9 @@ class Settings(BaseSettings):
 
     # Origins allowed to call the API from a browser, comma separated. Empty
     # disables CORS. Empty by default because the dashboard is designed to call
-    # through a server-side proxy: calling directly would send X-Admin-Key from
-    # the client, where anyone can read it.
+    # through a server-side proxy: memanggil langsung dari browser berarti
+    # token Keycloak harus dipegang JavaScript halaman, tempat ia bisa dibaca
+    # siapa saja yang bisa menyuntikkan skrip.
     cors_allow_origins: str = ""
 
     # --- Report export ---------------------------------------------------

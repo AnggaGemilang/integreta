@@ -1,0 +1,24 @@
+-- X-Admin-Key dipensiunkan: kolomnya ikut dibuang.
+--
+-- Mekanismenya satu kunci bersama per tenant, di mana kuncinya ADALAH
+-- identitasnya - tanpa pengguna, tanpa peran, dan tanpa jejak siapa melakukan
+-- apa. Seluruh jalurnya sudah dicabut dari app/adapter/rest/deps.py; yang
+-- tersisa hanyalah kolom ini.
+--
+-- Kenapa dibuang, bukan dibiarkan kosong: kolom yang menyimpan kredensial tapi
+-- tidak dipakai apa pun adalah kewajiban tanpa manfaat. Ia tetap muncul di
+-- setiap SELECT *, tetap terlihat seperti mekanisme keamanan yang hidup bagi
+-- yang membacanya nanti, dan UNIQUE-nya tetap jadi alasan orang menyambungkan
+-- kembali jalur yang sengaja ditutup.
+--
+-- Yang hilang kalau migrasi ini dijalankan: digest SHA-256 dari kunci lama.
+-- Nilainya tidak bisa dikembalikan jadi kunci (itu memang gunanya digest), dan
+-- tidak ada lagi yang bisa membacanya - jadi tidak ada yang hilang selain
+-- barisnya sendiri.
+--
+-- Jalan masuk darurat sekarang: scripts/tenant_admin.py, yang bicara langsung
+-- ke Postgres dan karenanya tidak pernah bergantung pada autentikasi HTTP.
+-- Kalau Keycloak mati, jalan masuknya akses ke mesin ini - bukan kredensial
+-- cadangan lewat HTTP, yang artinya pintu kedua yang selalu terbuka.
+
+ALTER TABLE tenants DROP COLUMN IF EXISTS admin_api_key_hash;

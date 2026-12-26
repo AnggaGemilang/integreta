@@ -93,10 +93,10 @@ Opsi 1 - CLI:
 python scripts/ingest_documents.py path/ke/sop-cuti.pdf --title "SOP Cuti Tahunan"
 ```
 
-Opsi 2 - HTTP endpoint (butuh header `X-Admin-Key` sesuai `ADMIN_API_KEY` di `.env`):
+Opsi 2 - HTTP endpoint (butuh `Authorization: Bearer <token Keycloak>`):
 ```
 curl -X POST http://localhost:8000/admin/ingest \
-  -H "X-Admin-Key: change-me-admin-key" \
+  -H "Authorization: Bearer $TOKEN" \
   -F "file=@sop-cuti.pdf" \
   -F "title=SOP Cuti Tahunan"
 ```
@@ -125,7 +125,7 @@ keluar seolah mengutip peraturan resmi.
 Hapus seluruh dokumen contoh sebelum dipakai karyawan sungguhan:
 
 ```bash
-curl -X DELETE -H "X-Admin-Key: $ADMIN_API_KEY" http://localhost:8000/documents/<id>
+curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:8000/documents/<id>
 ```
 
 Dua hal yang perlu diperiksa sebelum meng-ingest apa pun:
@@ -195,7 +195,7 @@ Seluruh teks keluar dirapikan `app/services/outgoing_text.finalize()` - bold sat
 asterisk, em dash jadi tanda hubung, baris kosong dirapatkan, bagian `Sumber:`
 dipisah jadi paragraf sendiri. Aturannya di `app/utils/whatsapp_format.py`.
 
-Kelola nomor terdaftar lewat endpoint admin (`X-Admin-Key` sesuai `ADMIN_API_KEY`):
+Kelola nomor terdaftar lewat endpoint admin (`Authorization: Bearer <token Keycloak>`):
 ```
 GET    /registered-numbers
 POST   /registered-numbers   {"phone_number": "6281234567890", "name": "Nama Karyawan"}
@@ -267,6 +267,6 @@ dijumlah dan diurutkan.
 
 - Ganti `OPENROUTER_MODEL` dari `:free` ke tier berbayar, eval kualitas dulu
 - Isi `WHATSAPP_APP_SECRET` (wajib - signature webhook tidak divalidasi kalau kosong)
-- Ganti `ADMIN_API_KEY` dan `WHATSAPP_VERIFY_TOKEN` dari nilai default
+- Ganti `WHATSAPP_VERIFY_TOKEN` dan semua sandi Keycloak dari nilai default
 - Pindahkan docker-compose ke VPS, tambah HTTPS asli (ganti ngrok)
 - Tambah rate limiting per nomor WA & per endpoint webhook (belum ada di versi ini)

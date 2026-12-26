@@ -11,7 +11,6 @@ and the 549 tests around them - unchanged. A tenant is a composition-root
 concern, and a domain type that the domain never uses would only look like one.
 """
 
-import hashlib
 import logging
 from dataclasses import dataclass, field
 
@@ -20,7 +19,7 @@ from app.infra.database import get_pool
 logger = logging.getLogger(__name__)
 
 _COLUMNS = [
-    "id", "slug", "display_name", "company_name", "is_active", "admin_api_key_hash",
+    "id", "slug", "display_name", "company_name", "is_active",
     "whatsapp_provider", "green_api_url", "green_api_id_instance", "green_api_token",
     "green_api_webhook_token", "whatsapp_phone_number_id", "whatsapp_access_token",
     "whatsapp_verify_token", "whatsapp_app_secret",
@@ -35,7 +34,7 @@ _SELECT = ", ".join(_COLUMNS)
 #: in the webhook URL that has already been registered with a third party, so
 #: changing it silently stops every incoming message.
 UPDATABLE = (
-    "display_name", "company_name", "is_active", "admin_api_key_hash",
+    "display_name", "company_name", "is_active",
     "whatsapp_provider", "green_api_url", "green_api_id_instance", "green_api_token",
     "green_api_webhook_token", "whatsapp_phone_number_id", "whatsapp_access_token",
     "whatsapp_verify_token", "whatsapp_app_secret",
@@ -47,18 +46,9 @@ UPDATABLE = (
 
 #: Never log, never return over the API, never put in an error message.
 _SECRET = frozenset({
-    "admin_api_key_hash", "green_api_token", "whatsapp_access_token",
+    "green_api_token", "whatsapp_access_token",
     "green_api_webhook_token", "whatsapp_verify_token", "whatsapp_app_secret",
 })
-
-
-def hash_admin_key(key: str) -> str:
-    """The digest stored in tenants.admin_api_key_hash.
-
-    The key itself is never stored. Lookup is BY this digest, so authenticating
-    is a single index probe and a wrong key reveals nothing beyond "no match" -
-    there is no per-tenant comparison loop to time."""
-    return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -75,7 +65,6 @@ class TenantRecord:
     display_name: str
     company_name: str
     is_active: bool
-    admin_api_key_hash: str | None = field(repr=False, default=None)
 
     whatsapp_provider: str = "green_api"
     green_api_url: str = "https://api.green-api.com"
@@ -128,23 +117,6 @@ def get_by_slug(slug: str) -> TenantRecord | None:
     with pool.connection() as conn:
         return _record(
             conn.execute(f"SELECT {_SELECT} FROM tenants WHERE slug = %s", (slug,)).fetchone()
-        )
-
-
-def get_by_admin_key(key: str) -> TenantRecord | None:
-    """The tenant this admin key belongs to, or None.
-
-    Inactive tenants do not authenticate: deactivating one has to actually shut
-    the door, not merely hide it from listings."""
-    if not key:
-        return None
-    pool = get_pool()
-    with pool.connection() as conn:
-        return _record(
-            conn.execute(
-                f"SELECT {_SELECT} FROM tenants WHERE admin_api_key_hash = %s AND is_active",
-                (hash_admin_key(key),),
-            ).fetchone()
         )
 
 
